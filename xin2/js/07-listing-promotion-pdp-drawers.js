@@ -677,155 +677,19 @@ const DOUYIN_RST={'待建联':'todo','已建联':'run','商务洽谈':'run','样
 const DOUYIN_STATUS_ALIAS={'候选':'待建联','洽谈中':'商务洽谈','已确认':'已建联','合作中':'合同确认','已完成':'已上播','已淘汰':'已取消'};
 function rosterStatusMap(a){return a?.workflow==='douyin'?DOUYIN_RST:RST;}
 function rosterStatus(a,r){return a?.workflow==='douyin'?(DOUYIN_STATUS_ALIAS[r.s]||r.s):r.s;}
-function sampleShippingDraftFor(a,i){
- const r=a?.rows?.[i];if(a?.workflow!=='douyin'||!r||rosterStatus(a,r)!=='样品寄送')return null;
- const draft=S.sampleShipping;return draft&&draft.aid===a.id&&draft.i===i?draft:(r.sampleShippingDraft||null);
-}
-function ensureSampleShippingDraft(a,i){
- const r=a?.rows?.[i];if(a?.workflow!=='douyin'||!r||rosterStatus(a,r)!=='样品寄送')return null;
- const draft=sampleShippingDraftFor(a,i)||r.sampleShippingDraft||{aid:a.id,i,product:'',status:'待寄出',date:'',tracking:'',fee:'',address:''};
- r.sampleShippingDraft=draft;S.sampleShipping=draft;return draft;
-}
-function douyinContractDraftFor(a,i){
- const r=a?.rows?.[i];if(a?.workflow!=='douyin'||!r)return null;
- const status=rosterStatus(a,r);if(!['合同确认','已上播'].includes(status))return null;
- const draft=S.douyinContract;return draft&&draft.aid===a.id&&draft.i===i?draft:(r.douyinContractDraft||null);
-}
-function ensureDouyinContractDraft(a,i){
- const r=a?.rows?.[i];if(a?.workflow!=='douyin'||!r)return null;
- const status=rosterStatus(a,r);if(!['合同确认','已上播'].includes(status))return null;
- const draft=douyinContractDraftFor(a,i)||r.douyinContractDraft||{aid:a.id,i,fee:'',roi:'',feeNote:'',guaranteedGmv:'',currentGmv:'',start:'',end:'',status:'生效中'};
- r.douyinContractDraft=draft;S.douyinContract=draft;return draft;
-}
-function rosterDisplayStatus(a,r,i){return rosterStatus(a,r);}
-function openDouyinWorkflowForm(i,type){
- if(Number.isInteger(S.cr))S.crtab=4;
- else S.or=i;
- drawDw();
- requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  if(type==='shipping')focusSampleShippingForm(i);
-  else focusDouyinContractForm(i);
- }));
+function setRosterStatus(a,row,status){
+ row.s=status;
+ if(a.workflow==='douyin'&&typeof creatorUpdateHubStatus==='function')creatorUpdateHubStatus(row.creatorId,status);
 }
 function kolSet(i,st){
- const [,a]=findArt(S.aid);const r=a&&a.rows&&a.rows[i];if(!r)return;const old=r.s,oldStatus=rosterStatus(a,r);
- if(a.workflow==='douyin'&&st==='样品寄送'&&oldStatus!=='样品寄送'){
-  r.s='样品寄送';ensureSampleShippingDraft(a,i);
-  (r.sub=r.sub||[]).push({k:'sys',tx:'状态：'+oldStatus+' → 样品寄送 · 由 Nova 操作'});
-  render();openDouyinWorkflowForm(i,'shipping');toast('已切换为样品寄送 · 寄样表单已加载');return;
- }
- if(a.workflow==='douyin'&&['合同确认','已上播'].includes(st)&&oldStatus!==st){
-  S.sampleShipping=null;r.s=st;ensureDouyinContractDraft(a,i);
-  (r.sub=r.sub||[]).push({k:'sys',tx:'状态：'+oldStatus+' → '+st+' · 由 Nova 操作'});
-  render();openDouyinWorkflowForm(i,'contract');toast('已切换为'+st+' · 合同表单已加载');return;
- }
- if(sampleShippingDraftFor(a,i))S.sampleShipping=null;
- if(douyinContractDraftFor(a,i))S.douyinContract=null;
- if(a.workflow==='douyin'&&S.or===i)S.or=null;
- r.s=st;
- (r.sub=r.sub||[]).push({k:'sys',tx:'状态：'+old+' → '+st+' · 由 Nova 操作'});
+ const [,a]=findArt(S.aid),r=a?.rows?.[i];
+ if(!r||!Object.hasOwn(rosterStatusMap(a),st))return;
+ const oldStatus=rosterStatus(a,r);if(oldStatus===st)return;
+ setRosterStatus(a,r,st);
+ (r.sub=r.sub||[]).push({k:'sys',tx:'状态：'+oldStatus+' → '+st+' · 由 '+U[currentUser()].n+' 操作'});
  drawDw();render();toast(r.n+' → '+st);
 }
-function focusSampleShippingForm(i){
- const form=document.getElementById('sample-shipping-form-'+i);if(!form)return;
- form.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
- const first=form.querySelector('input');if(first)first.focus({preventScroll:true});
-}
-function setSampleShippingField(field,value){if(S.sampleShipping)S.sampleShipping[field]=value;}
-function cancelSampleShipping(){
- const draft=S.sampleShipping;if(!draft)return;const [,a]=findArt(draft.aid),r=a?.rows?.[draft.i];
- if(r){r.sampleShippingDraft=null;if(rosterStatus(a,r)==='样品寄送')r.s='商务洽谈';(r.sub=r.sub||[]).push({k:'sys',tx:'已取消样品寄送状态 · 由 Nova 操作',at:'刚刚'})}
- S.sampleShipping=null;S.or=null;drawDw();render();toast('已取消样品寄送状态')
-}
-function validateSampleShipping(a,i){
- const draft=sampleShippingDraftFor(a,i);if(!draft)return true;
- if(!draft.product.trim()){toast('请填写寄样商品');focusSampleShippingForm(i);return false}
- if(!draft.address.trim()){toast('请填写收货地址');focusSampleShippingForm(i);return false}
- return true;
-}
-function commitSampleShipping(a,i){
- const r=a?.rows?.[i],draft=sampleShippingDraftFor(a,i);if(!r||!draft)return false;
- (r.shippingOrders=r.shippingOrders||[]).push({...draft,createdAt:'刚刚'});r.s='样品寄送';
- (r.sub=r.sub||[]).push({k:'sys',tx:`已创建寄样单（${draft.product.trim()}）`,at:'刚刚'});
- r.sampleShippingDraft=draft;S.sampleShipping=draft;return true;
-}
-function sampleShippingMessage(draft){
- return ['寄样信息','商品：'+draft.product.trim(),'样品状态：'+draft.status,'寄出日期：'+(draft.date||'未填写'),'快递单号：'+(draft.tracking.trim()||'未填写'),'坑费（元）：'+(draft.fee||'未填写'),'收货地址：'+draft.address.trim()].join('\n');
-}
-function dSampleShippingForm(a,i){
- const draft=sampleShippingDraftFor(a,i);if(!draft)return'';
- return `<section class="sample-shipping-form" id="sample-shipping-form-${i}" aria-labelledby="sample-shipping-title-${i}" tabindex="-1"><div class="sample-shipping-head"><b id="sample-shipping-title-${i}">寄样</b><span>新的一单 · 随评论一起提交</span></div>
-  <div class="sample-shipping-grid">
-   <label><span>商品 *</span><input type="text" value="${esc(draft.product)}" oninput="setSampleShippingField('product',this.value)"></label>
-   <label><span>样品状态</span><select onchange="setSampleShippingField('status',this.value)">${['待寄出','已寄出','已签收','已取消'].map(x=>`<option ${x===draft.status?'selected':''}>${x}</option>`).join('')}</select></label>
-   <label><span>寄出日期</span><input type="date" value="${esc(draft.date)}" onchange="setSampleShippingField('date',this.value)"></label>
-   <label><span>快递单号</span><input type="text" value="${esc(draft.tracking)}" oninput="setSampleShippingField('tracking',this.value)"></label>
-   <label><span>坑费（元）</span><input type="number" min="0" value="${esc(draft.fee)}" oninput="setSampleShippingField('fee',this.value)"></label>
-   <label class="wide"><span>收货地址 *</span><input type="text" value="${esc(draft.address)}" oninput="setSampleShippingField('address',this.value)"></label>
-  </div>
-  <div class="sample-shipping-foot"><b class="chip dom">样品寄送</b><span>提交后合作状态改为「样品寄送」，上面的内容与这份说明一起写入</span><button class="btn-link" type="button" onclick="cancelSampleShipping()">取消状态</button></div>
- </section>`;
-}
-function focusDouyinContractForm(i){
- const form=document.getElementById('douyin-contract-form-'+i);if(!form)return;
- form.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
- const first=form.querySelector('input');if(first)first.focus({preventScroll:true});
-}
-function setDouyinContractField(field,value){if(S.douyinContract)S.douyinContract[field]=value;}
-function cancelDouyinContract(){
- const draft=S.douyinContract;if(!draft)return;const [,a]=findArt(draft.aid),r=a?.rows?.[draft.i],current=rosterStatus(a,r),previous=current==='已上播'?'合同确认':'商务洽谈';
- if(r){r.s=previous;if(current==='合同确认')r.douyinContractDraft=null;(r.sub=r.sub||[]).push({k:'sys',tx:'状态：'+current+' → '+previous+' · 由 Nova 操作',at:'刚刚'})}
- S.douyinContract=current==='已上播'&&r?r.douyinContractDraft:null;S.or=null;drawDw();render();toast('已取消'+current+'状态')
-}
-function validateDouyinContract(a,i){
- const draft=douyinContractDraftFor(a,i);if(!draft)return true;
- if(String(draft.fee).trim()===''){toast('请填写合同坑费');focusDouyinContractForm(i);return false}
- if(String(draft.guaranteedGmv).trim()===''){toast('请填写保底 GMV');focusDouyinContractForm(i);return false}
- return true;
-}
-function commitDouyinContract(a,i){
- const r=a?.rows?.[i],draft=douyinContractDraftFor(a,i);if(!r||!draft)return false;
- (r.contractRecords=r.contractRecords||[]).push({...draft,stage:rosterStatus(a,r),createdAt:'刚刚'});r.douyinContractDraft=draft;S.douyinContract=draft;return true;
-}
-function douyinContractMessage(a,i){
- const draft=douyinContractDraftFor(a,i),stage=rosterStatus(a,a?.rows?.[i]);if(!draft)return'';
- return ['合同信息','合作状态：'+stage,'坑费（元）：'+draft.fee,'保比 ROI：'+(draft.roi||'未填写'),'费用说明：'+(String(draft.feeNote||'').trim()||'未填写'),'保底 GMV（元）：'+draft.guaranteedGmv,'当前 GMV（元）：'+(draft.currentGmv||'未填写'),'开始：'+(draft.start||'未填写'),'到期：'+(draft.end||'未填写'),'合同状态：'+draft.status].join('\n');
-}
-function douyinContractProgress(draft){
- const target=Number(draft.guaranteedGmv),current=Number(draft.currentGmv||0);
- if(!target)return{rate:0,width:0,reached:false,ready:false,gap:0,label:'填写保底 GMV 后计算完成进度'};
- const rate=Math.round(current/target*1000)/10,gap=Math.max(target-current,0);
- return{rate,width:Math.min(Math.max(rate,0),100),reached:current>=target,ready:true,gap,label:current>=target?'缺口':`缺口 ¥${gap.toLocaleString('zh-CN')}`};
-}
-function dDouyinContractForm(a,i){
- const draft=douyinContractDraftFor(a,i);if(!draft)return'';const stage=rosterStatus(a,a.rows[i]),progress=douyinContractProgress(draft);
- return `<section class="douyin-contract-form" id="douyin-contract-form-${i}" aria-labelledby="douyin-contract-title-${i}" tabindex="-1"><div class="douyin-contract-head"><b id="douyin-contract-title-${i}">合同</b><span class="st done">${esc(draft.status)}</span></div>
-  <div class="douyin-contract-grid">
-   <label class="c2"><span>坑费（元）*</span><input type="number" min="0" value="${esc(draft.fee)}" oninput="setDouyinContractField('fee',this.value)"></label>
-   <label class="c2"><span>保比 ROI</span><input type="number" min="0" step="0.1" value="${esc(draft.roi)}" oninput="setDouyinContractField('roi',this.value)"></label>
-   <label class="c2"><span>费用说明</span><input type="text" value="${esc(draft.feeNote)}" oninput="setDouyinContractField('feeNote',this.value)"></label>
-   <label class="c3"><span>保底 GMV（元）*</span><input type="number" min="0" value="${esc(draft.guaranteedGmv)}" oninput="setDouyinContractField('guaranteedGmv',this.value);updateDouyinContractProgress()"></label>
-   <label class="c3"><span>当前 GMV（元）</span><input type="number" min="0" value="${esc(draft.currentGmv)}" oninput="setDouyinContractField('currentGmv',this.value);updateDouyinContractProgress()"></label>
-   <div class="douyin-contract-progress ${progress.reached?'is-reached':''}" id="douyin-contract-progress"><div class="douyin-contract-progress-track" aria-hidden="true"><i style="width:${progress.width}%"></i></div><div class="douyin-contract-progress-meta"><span>${esc(progress.label)}</span>${progress.ready?`<b>${progress.reached?'已达成 · ':''}${progress.rate}% 完成</b>`:'<b>等待计算</b>'}</div></div>
-   <label class="c2"><span>开始</span><input type="date" value="${esc(draft.start)}" onchange="setDouyinContractField('start',this.value)"></label>
-   <label class="c2"><span>到期</span><input type="date" value="${esc(draft.end)}" onchange="setDouyinContractField('end',this.value)"></label>
-   <label class="c2"><span>状态</span><select onchange="setDouyinContractField('status',this.value)">${['生效中','已到期','已终止'].map(x=>`<option ${x===draft.status?'selected':''}>${x}</option>`).join('')}</select></label>
-   <div class="douyin-contract-note">缺口与完成率保存后由服务端重算 —— 它们不落库，看到即是最新。</div>
-  </div>
-  <div class="sample-shipping-foot"><b class="chip dom">${stage}</b><span>提交后合作状态改为「${stage}」，上面的内容与这段说明一起写入</span><button class="btn-link" type="button" onclick="cancelDouyinContract()">取消状态</button></div>
- </section>`;
-}
-function updateDouyinContractProgress(){
- const el=$('douyin-contract-progress');if(!el||!S.douyinContract)return;const progress=douyinContractProgress(S.douyinContract);
- el.classList.toggle('is-reached',progress.reached);
- el.innerHTML=`<div class="douyin-contract-progress-track" aria-hidden="true"><i style="width:${progress.width}%"></i></div><div class="douyin-contract-progress-meta"><span>${esc(progress.label)}</span>${progress.ready?`<b>${progress.reached?'已达成 · ':''}${progress.rate}% 完成</b>`:'<b>等待计算</b>'}</div>`;
-}
-function toggleRow(i){
- const opening=S.or!==i;S.or=opening?i:null;
- const [,a]=findArt(S.aid);if(opening){ensureSampleShippingDraft(a,i);ensureDouyinContractDraft(a,i)}drawDw();
- if(opening&&sampleShippingDraftFor(a,i))requestAnimationFrame(()=>requestAnimationFrame(()=>focusSampleShippingForm(i)));
- else if(opening&&douyinContractDraftFor(a,i))requestAnimationFrame(()=>requestAnimationFrame(()=>focusDouyinContractForm(i)));
-}
+function toggleRow(i){S.or=S.or===i?null:i;drawDw();}
 function toggleRosterComment(){
  const opening=!S.pc;S.pc=opening;S.or=null;drawDw();
  if(opening)scrollDrawerToBottom();
@@ -859,7 +723,7 @@ function dRoster(a){
  const scopeTabs=[['all','全部',a.rows.length],['selected','已入选',selectedCount],['unselected','未入选',unselectedCount]].map(([key,label,count])=>`<button role="tab" aria-selected="${group===key}" class="${group===key?'on':''}" onclick="S.kgroup='${key}';S.kstatus=null;S.kfilterOpen=null;drawDw()"><span class="roster-scope-label">${label}</span><span class="roster-scope-count">${count}</span></button>`).join('');
  const statusTabs=groupStatuses.map(status=>`<button class="status-filter ${statusMap[status]} ${fs===status?'on':''}" onclick="S.kstatus='${status}';S.kfilterOpen=null;drawDw()">${status} ${by[status]||0}</button>`).join('');
  const cards=rows.map(r=>{
-  const i=a.rows.indexOf(r),rates=creatorRates(i,r),quality=r.quality||(r.m>=90?'内容稳定':'一般契合'),currentStatus=rosterDisplayStatus(a,r,i);
+  const i=a.rows.indexOf(r),rates=creatorRates(i,r),quality=r.quality||(r.m>=90?'内容稳定':'一般契合'),currentStatus=rosterStatus(a,r);
   return `<div class="pk" style="margin-bottom:var(--sp-2)">
    <div style="display:flex;align-items:flex-start;gap:var(--sp-3);padding:var(--sp-3) 13px">
      <span class="pv sq" style="${grad(r.g[0],r.g[1])};width:38px;height:38px;flex:0 0 38px;border-radius:50%;margin-top:var(--sp-1)"></span>
@@ -869,7 +733,9 @@ function dRoster(a){
         <span class="creator-quality">${quality}</span>
         <span class="st ${statusMap[currentStatus]||'todo'}">${currentStatus}</span></div>
        <div style="font-size:var(--fs-xs);color:var(--t3);margin-top:var(--sp-1)">
-         <span style="color:${CSRC[r.src||'xhs'].c};font-weight:600">${CSRC[r.src||'xhs'].n}</span> · ${r.f}粉丝 · 契合评分 <span class="num" style="color:${r.m>=90?'#047857':r.m>=80?'#B45309':'#B91C1C'};font-weight:600">${r.m}</span> · 来源：系统</div>
+         <span style="color:${CSRC[r.src||'xhs'].c};font-weight:600">${CSRC[r.src||'xhs'].n}</span> · ${r.f}粉丝 · 契合评分 <span class="num" style="color:${r.m>=90?'#047857':r.m>=80?'#B45309':'#B91C1C'};font-weight:600">${r.m}</span> · 来源：系统
+         ${isDouyin&&r.recommendationHistory?.count?`<span class="creator-recommendation-history">· 推荐过 ${esc(r.recommendationHistory.count)} 次 · 上次 ${esc(r.recommendationHistory.lastDate)}</span>`:''}
+       </div>
        ${isDouyin?'':`<div class="creator-rates"><span class="creator-rate">图文 ${rates[0]}</span><span class="creator-rate">视频 ${rates[1]}</span><span class="creator-rate">综合 ${rates[2]}</span></div>`}
        <div style="display:flex;gap:var(--sp-1);flex-wrap:wrap;margin-top:var(--sp-1)">${(r.tags||[]).map(t=>`<span class="tag">${t}</span>`).join('')}</div>
      </div>

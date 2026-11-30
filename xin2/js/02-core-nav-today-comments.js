@@ -1,9 +1,10 @@
 /* ============ nav ============ */
 function renderNav(){
+ const activeView=S.view==='thread'?'work':S.view;
  const visible=[];NAV.forEach(item=>{if(item.d){if(visible.length&&!visible.at(-1).d)visible.push(item);}else if(permissionCanAccessView(item.id))visible.push(item);});while(visible.at(-1)?.d)visible.pop();
  $('nav').innerHTML=visible.map(x=>{if(x.d)return '<div class="nv-div"></div>';
   const badge=x.id==='know'?dsAttentionCount():x.id==='agent'?(typeof agentAttentionCount==='function'?agentAttentionCount():0):(x.b?(x.b==='live'?T.filter(t=>!t.deletedAt&&t.st!=='done').length:x.b):0);
-  return `<button class="nv ${S.view===x.id?'on':''}" onclick="go('${x.id}',null,{nav:true})">
+  return `<button class="nv ${activeView===x.id?'on':''}" onclick="go('${x.id}',null,{nav:true})">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[x.i]}</svg>
     ${x.n}${badge?`<span class="bdg num">${badge}</span>`:''}</button>`}).join('');
  renderAccount();

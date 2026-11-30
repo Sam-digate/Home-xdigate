@@ -37,11 +37,10 @@ function subPane(a,oi,options={}){
    <div class="sub-l" id="sl">${subMsgs(visibleSub)}
     ${a.inspection?.explaining?`<div style="display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-3) 0;color:var(--primary);font-size:var(--fs-sm)" role="status"><span class="spin" aria-hidden="true"></span>${esc(nick(a.by)||'店铺巡检')}正在解释…</div>`:''}</div>
    ${a.rows&&!a.listing&&Number.isInteger(oi)&&!options.hideCollabMeta?`<div class="collab-meta">
-     ${a.mode==='roster'?`<label class="collab-field"><span>合作状态</span><select onchange="kolSet(${oi},this.value)">${Object.keys(rosterStatusMap(a)).map(s=>`<option ${s===rosterDisplayStatus(a,x,oi)?'selected':''}>${s}</option>`).join('')}</select></label>`:''}
+     ${a.mode==='roster'?`<label class="collab-field"><span>合作状态</span><select onchange="kolSet(${oi},this.value)">${Object.keys(rosterStatusMap(a)).map(s=>`<option ${s===rosterStatus(a,x)?'selected':''}>${s}</option>`).join('')}</select></label>`:''}
      <label class="collab-field"><span>配合度</span><select onchange="setCreatorField('${a.id}',${oi},'coop',this.value,'配合度')">${['高','中','低'].map(s=>`<option ${s===(x.coop||'中')?'selected':''}>${s}</option>`).join('')}</select></label>
      <label class="collab-field"><span>负责人</span><select onchange="setCreatorField('${a.id}',${oi},'commOwner',this.value,'负责人')">${['待分配','jack','Nova','Sophie','Sam'].map(s=>`<option ${s===(x.commOwner||'待分配')?'selected':''}>${s}</option>`).join('')}</select></label>
    </div>`:''}
-   ${peopleOnly&&a.workflow==='douyin'&&Number.isInteger(oi)&&a.rows?.[oi]?dSampleShippingForm(a,oi)+dDouyinContractForm(a,oi):''}
    <div class="sub-c" ${caDropAttrs('sub',a.id,oi)}>
      <div style="position:relative"><div id="m-si"></div>
        <textarea id="si" oninput="onKey(event,'si',${peopleOnly});caRemember('sub','${a.id}',this.value,${oi===undefined?null:oi})" placeholder="${peopleOnly?'填写备注。输入 @ 提到人。':'写给同事看 → 对同事说；写给 Ai 改 → 对Ai说。输入 @ 提到人。'}">${esc(caGet('sub',a.id,oi).text)}</textarea></div>
@@ -62,15 +61,9 @@ function subSend(kind,id,oi){
  if(!caReady(draft))return;
  const attachments=caFiles(draft);if(!i.value.trim()&&!attachments.length){toast('先写点什么或添加附件');return;}
  const [,a]=findArt(id);const kids=a.opts||a.rows||a.plans;const activeEmail=a.mode==='csa'&&S.dtab===1?activeCSAEmail(a):null;const x=activeEmail?(activeEmail.thread=activeEmail.thread||{t:a.csa.customer+' · 客户邮件',sub:[]}):((oi===null)?a:kids[oi]);
- const hasShipping=a.mode==='roster'&&a.workflow==='douyin'&&!!sampleShippingDraftFor(a,oi);
- const hasContract=a.mode==='roster'&&a.workflow==='douyin'&&!!douyinContractDraftFor(a,oi);
- if(hasShipping&&!validateSampleShipping(a,oi))return;
- if(hasContract&&!validateDouyinContract(a,oi))return;
  x.sub=x.sub||[];
- const tx=i.value.trim(),workflowMessage=hasShipping?sampleShippingMessage(sampleShippingDraftFor(a,oi)):hasContract?douyinContractMessage(a,oi):'',sentText=workflowMessage?tx+'\n\n'+workflowMessage:tx;
- x.sub.push({w:'du',k:kind==='chg'?'chg':undefined,tx:sentText,attachments,at:'刚刚'});caClear(draft);
- if(hasShipping){commitSampleShipping(a,oi);render();drawDw();const l=$('sl');if(l)l.scrollTop=l.scrollHeight;requestAnimationFrame(()=>requestAnimationFrame(()=>focusSampleShippingForm(oi)));toast('寄样信息与评论已保存');return;}
- if(hasContract){commitDouyinContract(a,oi);render();drawDw();const l=$('sl');if(l)l.scrollTop=l.scrollHeight;requestAnimationFrame(()=>requestAnimationFrame(()=>focusDouyinContractForm(oi)));toast('合同信息与评论已保存');return;}
+ const tx=i.value.trim();
+ x.sub.push({w:'du',k:kind==='chg'?'chg':undefined,tx,attachments,at:'刚刚'});caClear(draft);
  if(attachments.length){render();drawDw();scrollDrawerToBottom();toast('附件消息已发送（演示），未读取文件内容。');return;}
  if(a.mode==='csa'){
   if(S.dtab===1){drawDw();const l=$('sl');if(l)l.scrollTop=l.scrollHeight;toast(kind==='chg'?'邮件修改要求已记录':'已留言');return;}
@@ -360,25 +353,26 @@ try{
 }catch(e){}
 const drawerExpandObserver=new MutationObserver(()=>syncDrawerExpandControl());
 drawerExpandObserver.observe($('dw'),{childList:true});
-let defaultPersonalAgentId=null;
-if(!location.hash&&permissionCanAccessView('agent')&&!permissionHasPage('know.src')){
- S.view='agent';
- S.tid=null;
+const opensWorkByDefault=!location.hash&&permissionCanAccessView('work');
+const defaultCreatorIntake=opensWorkByDefault?creatorTask('t-douyin-creators'):null;
+if(opensWorkByDefault){
+ S.view=defaultCreatorIntake?'thread':'work';
+ S.tid=defaultCreatorIntake?defaultCreatorIntake.id:null;
  S.hist=[];
- personalAgentDefaultDemo();
-}
-if(!location.hash&&permissionCanAccessView('work')&&crmTask()&&!permissionHasPage('know.src')){
- S.view='thread';
- S.tid=crmTask().id;
- S.hist=[];
- crmDefaultPreview();
-}
-if(!location.hash&&permissionHasPage('know.src')){
+ if(defaultCreatorIntake&&canAdjustPrestartPlan(defaultCreatorIntake))openCreatorIntakeForm(defaultCreatorIntake);
+}else if(!location.hash&&permissionHasPage('know.src')){
  S.view='know';
  S.kgrp='src';
  S.ktab=KGRP.src.tabs.indexOf('品牌动态');
  S.tid=null;
  S.hist=[];
+}else if(!location.hash&&permissionCanAccessView('agent')){
+ S.view='agent';
+ S.tid=null;
+ S.hist=[];
+ personalAgentDefaultDemo();
 }
 renderNav();render();
-if(defaultPersonalAgentId)openPersonalAgentSetup(defaultPersonalAgentId);
+if(defaultCreatorIntake?.creatorIntake.stage==='form'){
+ requestAnimationFrame(()=>document.querySelector('.prestart-plan')?.parentElement?.scrollIntoView({block:'start'}));
+}

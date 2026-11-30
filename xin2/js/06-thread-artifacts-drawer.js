@@ -2158,8 +2158,7 @@ function notifyCreatorDataRefresh(i){
 }
 function openCreatorTab(tab){
  S.creatorCollab=null;S.crtab=tab;
- const [,a]=findArt(S.aid);if(tab===4&&Number.isInteger(S.cr))ensureSampleShippingDraft(a,S.cr);drawDw();
- if(tab===4&&sampleShippingDraftFor(a,S.cr))requestAnimationFrame(()=>requestAnimationFrame(()=>focusSampleShippingForm(S.cr)));
+ drawDw();
 }
 function creatorProfile(r,i){
  const contacts=[
