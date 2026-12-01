@@ -334,10 +334,10 @@ function kBody(){
 }
 function kProductSources(){
  if(S.kpBusiness===undefined)S.kpBusiness='ecommerce';
- if(S.kpSource===undefined)S.kpSource='goods';
+ if(S.kpSource===undefined||S.kpSource==='inventory')S.kpSource='manual';
  if(S.kpPlatform===undefined)S.kpPlatform='全部';
  const businessTabs=[['ecommerce','电商'],['tob','ToB']];
- const tabs=[['goods','商品'],['inventory','货品'],['manual','手工表单']];
+ const tabs=[['manual','货品(手动)'],['goods','商品']];
  const platforms=['全部','天猫','抖音','京东'];
  const businessNav=`<div class="seg kp-business-nav" role="tablist" aria-label="产品业务分类">${businessTabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${S.kpBusiness===key}" class="${S.kpBusiness===key?'on':''}" onclick="S.kpBusiness='${key}';render()">${label}</button>`).join('')}</div>`;
  if(S.kpBusiness==='tob')return `<div class="kp-source-nav">${businessNav}${kpTobViewNav()}<span class="kp-source-spacer"></span>${kpManualTools()}</div>${kpTobProducts()}`;
@@ -356,12 +356,16 @@ function kpTobViewNav(){
 function kpManualTools(){
  return `<div class="kp-tools"><div class="kp-import"><button class="btn ghost sm" aria-haspopup="true" aria-expanded="false" onclick="kpToggleImport(this)"><i data-lucide="upload"></i>导入</button><div class="kp-import-menu" hidden><button onclick="kpStartImport()"><i data-lucide="file-up"></i>导入 Excel / CSV</button><button onclick="kpDownloadTemplate()"><i data-lucide="download"></i>下载导入模板</button></div></div><button class="btn sm" onclick="kpAddProduct()"><i data-lucide="circle-plus"></i>新增产品</button></div>`;
 }
+const KP_GOODS_COLUMNS=[
+ ['image','主图',64],['platform','平台',76],['storeId','店铺 ID / 店铺',190],['numericId','商品 ID',135],
+ ['linkTitle','链接标题',240],['url','商品链接',94]
+];
+const KP_SYNC_STORES={
+ 天猫:{id:'20001',name:'A8OPARIS 官方旗舰店',productIdBase:8657900018421},
+ 抖音:{id:'20002',name:'A8OPARIS 抖音官方旗舰店',productIdBase:8657900028421},
+ 京东:{id:'20003',name:'A8OPARIS 京东自营旗舰店',productIdBase:8657900038421}
+};
 const KP_SYNC_SCHEMAS={
- goods:{
-  天猫:[['platform','平台名称',100],['customerId','客户ID',110],['storeId','店铺ID',220],['name','商品名称',280],['numericId','商品数字编号',180],['categoryId','类目ID',130],['mainImageUrl','主图 URL',150]],
-  抖音:[['platform','平台名称',100],['customerId','客户ID',110],['storeId','店铺ID',220],['name','商品名称',280],['numericId','商品数字编号',180],['categoryId','类目ID',130],['mainImageUrl','主图 URL',150]],
-  京东:[['platform','平台名称',100],['customerId','客户ID',110],['storeId','店铺ID',220],['name','商品名称',280],['numericId','商品数字编号',180],['categoryId','类目ID',130],['mainImageUrl','主图 URL',150]]
- },
  inventory:{
   天猫:[['platform','平台名称',100],['customerId','客户ID',100],['storeId','店铺ID',220],['itemId','货品ID',140],['itemCode','货品编码',150],['itemTitle','货品名称',220],['itemTitleEn','货品英文名称',220],['barcode','条码',150],['warehouseCode','仓库编码',130],['batchCode','库存批次号',140],['quantity','正品库存',100],['lockQuantity','锁定库存',100],['dueDate','失效日期',120],['produceDate','生产日期',120],['updatedAt','更新日期',150],['action','操作',80]],
   抖音:[['platform','平台名称',100],['customerId','客户ID',100],['storeId','店铺ID',220],['itemId','货品ID',140],['itemCode','货品编码',150],['itemTitle','货品名称',220],['itemTitleEn','货品英文名称',220],['barcode','条码',150],['warehouseCode','仓库编码',130],['batchCode','库存批次号',140],['quantity','正品库存',100],['lockQuantity','锁定库存',100],['dueDate','失效日期',120],['produceDate','生产日期',120],['updatedAt','更新日期',150],['action','操作',80]],
@@ -369,22 +373,23 @@ const KP_SYNC_SCHEMAS={
  }
 };
 function kpSyncValue(p,i,kind,platform,key){
- if(key==='storeId'){const storeName=({天猫:'A8OPARIS 官方旗舰店',抖音:'A8OPARIS 抖音官方旗舰店',京东:'A8OPARIS 京东自营旗舰店'})[platform]||'A8OPARIS 官方旗舰店';return `<div class=kp-sync-store><span class=kp-sync-store-id>20001</span><span class=kp-sync-store-name title=${esc(storeName)}>${esc(storeName)}</span></div>`;}
+ const store=KP_SYNC_STORES[platform];
+ if(key==='storeId')return `<div class="kp-sync-store"><span class="kp-sync-store-id">${kind==='goods'?store.id:'20001'}</span><span class="kp-sync-store-name" title="${esc(store.name)}">${esc(store.name)}</span></div>`;
  const d=p.details,prefix={天猫:'TM',抖音:'DY',京东:'JD'}[platform],factor={天猫:1,抖音:.72,京东:.84}[platform];
+ const mainImage=d.productImage?.[0],title=d.declarationName||p.n;
  const values={
   platform:esc(platform),
   select:'<input class="kp-sync-check" type="checkbox" disabled aria-label="选择货品">',
-  image:`<img src="${esc(kpImageUrl(d.productImage?.[0],'productImage',0,i))}" alt="${esc(d.declarationName||p.n)}" loading="lazy">`,
+  image:mainImage?`<img src="${esc(kpImageUrl(mainImage,'productImage',0,i))}" alt="${esc(title)}" loading="lazy">`:'—',
   product:`<div class="kp-sync-product"><img src="${esc(kpImageUrl(d.productImage?.[0],'productImage',0,i))}" alt="" loading="lazy"><span>${esc(d.declarationName||p.n)}</span></div>`,
   name:esc(d.declarationName||p.n),id:esc(`${kind==='goods'?prefix:prefix+'-W'}-${p.sku}`),category:esc(d.category||'—'),
-  price:'¥'+esc(platform==='抖音'?(d.livePrice||d.dailyPrice||'—'):d.dailyPrice||'—'),promo:'¥'+esc(platform==='京东'?(d.activityB||d.floorPrice||'—'):d.activityA||'—'),
   stock:Math.round(Number(d.stock||0)*factor),locked:Math.round(Number(d.stock||0)*(i+1)*.035),
   barcode:esc(d.barcode||'—'),brand:'A8OPARIS',itemType:i===1?'组合货品':'普通货品',platformMerchant:'A8OPARIS 官方旗舰店',tradeMode:'一般贸易',
   auditStatus:'<span class="kp-sync-status">审核通过</span>',boundProduct:(i+1)+' 个',shop:'A8OPARIS 官方旗舰店',commission:(12+i*3)+'%',model:i===1?'POP':'自营',linked:(i+1)+' 个',
   createdAt:['2026-09-10 14:22','2026-09-08 10:16','2026-09-05 17:40'][i%3],directMailMode:'非直邮',action:`<button class="kp-sync-link kp-sync-action" onclick="toast('已打开${kind==='goods'?'商品':'货品'}详情 · 展示功能')">查看</button>`,
-  customerId:'10001',storeId:'20001',numericId:['8657900018421','8657900018422','8657900018423'][i%3],itemCode:`${kind==='goods'?prefix:prefix+'-W'}-${p.sku}`,
+  customerId:'10001',numericId:esc(p._blank?`${prefix}-${p.sku}`:store.productIdBase+(p._seedIndex??i)),linkTitle:esc(title),itemCode:`${kind==='goods'?prefix:prefix+'-W'}-${p.sku}`,
   categoryId:platform==='天猫'?['50012032','50012032','50011990'][i%3]:'-',pmdCategory:esc(d.category||'—'),tmallStock:Math.round(Number(d.stock||0)*factor),hasSku:'1 · 有 SKU',
-  stockUpdated:['2026-09-11 09:42','2026-09-11 09:36','2026-09-11 09:28'][i%3],mainImageUrl:platform==='天猫'?`<a class="kp-sync-link" href="${esc(kpImageUrl(d.productImage?.[0],'productImage',0,i))}" target="_blank" rel="noopener noreferrer">查看主图 ↗</a>`:'-',
+  stockUpdated:['2026-09-11 09:42','2026-09-11 09:36','2026-09-11 09:28'][i%3],
   itemId:`${prefix}-ITEM-${String(i+1).padStart(4,'0')}`,itemTitle:esc(d.declarationName||p.n),itemTitleEn:['A80PARIS Barrier Repair Serum','A80PARIS Repair Ampoule Serum','A80PARIS Soothing Repair Cream'][i%3],
   warehouseCode:({天猫:'TM-HZ-01',抖音:'DY-HD-01',京东:'JD-SH-01'})[platform],batchCode:`B202609${String(i+1).padStart(2,'0')}`,quantity:Math.round(Number(d.stock||0)*factor),lockQuantity:Math.round(Number(d.stock||0)*(i+1)*.035),
   dueDate:['2028-08-31','2028-07-15','2028-06-30'][i%3],produceDate:['2026-09-01','2026-08-18','2026-08-02'][i%3],updatedAt:['2026-09-11 09:42','2026-09-11 09:36','2026-09-11 09:28'][i%3],
@@ -396,18 +401,19 @@ function kpSyncValue(p,i,kind,platform,key){
  return values[key]??'—';
 }
 function kpSyncedTable(kind,platform,showNote=true){
- if(platform==='全部'){
-  kpPrepareProducts();const label=kind==='goods'?'商品':'货品',schema=KP_SYNC_SCHEMAS[kind].天猫,rows=['天猫','抖音','京东'].flatMap(source=>kind==='inventory'&&source==='京东'?[]:PRODS.map((p,i)=>({source,p,i}))),width=schema.reduce((sum,col)=>sum+col[2],0);
-  return `<section class="kp-sync-section"><div class="kp-sync-summary"><div class="kp-sync-summary-main"><span>${rows.length} 条${label}</span><span class="kp-sync-readonly"><i></i>数据来自全部平台 · 只读</span></div><span>最近更新：刚刚</span></div>
-   <div class="kp-sync-scroll" tabindex="0" aria-label="全部平台${label}只读表格"><table class="kp-sync-table" style="width:${width}px"><colgroup>${schema.map(col=>`<col style="width:${col[2]}px">`).join('')}</colgroup>
-    <thead><tr>${schema.map(col=>`<th scope="col">${col[1]}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${schema.map(col=>`<td>${kpSyncValue(row.p,row.i,kind,row.source,col[0])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${kpFieldNote()}</section>`;
- }
- kpPrepareProducts();const schema=KP_SYNC_SCHEMAS[kind][platform],rows=kind==='inventory'&&platform==='京东'?[]:PRODS,width=schema.reduce((sum,col)=>sum+col[2],0),updated={天猫:'刚刚',抖音:'3 分钟前',京东:'8 分钟前'}[platform];
- return `<section class="kp-sync-section"><div class="kp-sync-summary"><div class="kp-sync-summary-main"><span>${rows.length} 条${kind==='goods'?'商品':'货品'}</span><span class="kp-sync-readonly"><i></i>数据来自 ${platform} · 只读</span></div><span>最近更新：${updated}</span></div>
-  <div class="kp-sync-scroll" tabindex="0" aria-label="${platform}${kind==='goods'?'商品':'货品'}只读表格"><table class="kp-sync-table" style="width:${width}px"><colgroup>${schema.map(col=>`<col style="width:${col[2]}px">`).join('')}</colgroup>
-   <thead><tr>${schema.map(col=>`<th scope="col">${col[1]}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map((p,i)=>`<tr>${schema.map(col=>`<td class="${col[0]==='image'?'kp-sync-image':col[0]==='product'?'kp-sync-product-cell':col[0]==='select'?'kp-sync-select':''}">${kpSyncValue(p,i,kind,platform,col[0])}</td>`).join('')}</tr>`).join(''):`<tr><td class="kp-sync-empty" colspan="${schema.length}">暂无货品数据</td></tr>`}</tbody></table></div>${showNote?kpFieldNote():''}</section>`;
+ kpPrepareProducts();
+ const all=platform==='全部',label=kind==='goods'?'商品':'货品',sourceLabel=all?'全部平台':platform;
+ const schema=kind==='goods'?KP_GOODS_COLUMNS:KP_SYNC_SCHEMAS[kind][all?'天猫':platform];
+ const sources=all?Object.keys(KP_SYNC_STORES):[platform];
+ const rows=sources.flatMap(source=>kind==='inventory'&&source==='京东'?[]:PRODS.map((p,i)=>({source,p,i})));
+ const width=schema.reduce((sum,col)=>sum+col[2],0),updated={全部:'刚刚',天猫:'刚刚',抖音:'3 分钟前',京东:'8 分钟前'}[platform];
+ const cellClasses={image:'kp-sync-image',product:'kp-sync-product-cell',select:'kp-sync-select'};
+ return `<section class="kp-sync-section"><div class="kp-sync-summary"><div class="kp-sync-summary-main"><span>${rows.length} 条${label}</span><span class="kp-sync-readonly"><i></i>数据来自 ${sourceLabel} · 只读</span></div><span>最近更新：${updated}</span></div>
+  ${showNote?kpFieldNote():''}
+  <div class="kp-sync-scroll" tabindex="0" aria-label="${sourceLabel}${label}只读表格"><table class="kp-sync-table" style="width:${width}px"><colgroup>${schema.map(col=>`<col style="width:${col[2]}px">`).join('')}</colgroup>
+   <thead><tr>${schema.map(col=>`<th scope="col">${col[1]}</th>`).join('')}</tr></thead><tbody>${rows.length?rows.map(({p,i,source})=>`<tr>${schema.map(([key])=>`<td class="${cellClasses[key]||''}">${kpSyncValue(p,i,kind,source,key)}</td>`).join('')}</tr>`).join(''):`<tr><td class="kp-sync-empty" colspan="${schema.length}">暂无${label}数据</td></tr>`}</tbody></table></div></section>`;
 }
-function kpFieldNote(){return `<div class="kp-field-note" role="note"><span class="kp-field-note-mark" aria-hidden="true">!</span><span>说明：商品和货品的列表字段以实际读取的为准。</span></div>`;}
+function kpFieldNote(){return `<div class="kp-field-note" role="note"><span class="kp-field-note-mark" aria-hidden="true">!</span><span>商品列表以平台实际同步的字段为准。若后续字段增多，可考虑在列表中保留常用字段，其余字段放在右侧详情抽屉中查看。</span></div>`;}
 const KDOMS=['全部','内容','电商','用户运营','KOL','B2B'];
 const TTYPES=['社媒内容','视频','详情页','客服回复','广告计划','活动策划','SEO 文章','达人清单','文档'];
 function kDomFromType(ty){return ty==='客服回复'?'用户运营':ty==='详情页'||ty==='广告计划'?'电商':ty==='SEO 文章'?'B2B':ty==='达人清单'?'KOL':'内容';}
@@ -532,7 +538,8 @@ function productSeed(p,i){
 function productHas(v){if(Array.isArray(v))return v.length>0;return typeof v==='boolean'?v:v!==null&&v!==undefined&&String(v).trim()!=='';}
 function productStats(d){
  const base=[d.productImage,d.declarationName,d.packageImage,d.netWeight,d.ingredients,productHas(d.length)&&productHas(d.width)&&productHas(d.height),d.category,d.sellingPoints,d.aiSellingPoints];
- const commerce=['dailyPrice','activityA','activityB','activityC','livePrice','floorPrice','storeUrl','stock','detailPage','tags','avgSales','avgRevenue'].map(k=>d[k]);
+ const commerce=['dailyPrice','activityA','activityB','activityC','livePrice','floorPrice','stock','detailPage','tags','avgSales','avgRevenue'].map(k=>d[k]);
+ commerce.push(kpStoreLinks(d.storeUrl));
  const customs=['customsLedger','englishName','hsCode','barcode','originCountry','declarationUnit'].map(k=>d[k]);
  return {base:base.filter(productHas).length,commerce:commerce.filter(productHas).length,customs:customs.filter(productHas).length};
 }
@@ -586,7 +593,7 @@ function productCommerceForm(){
    ${productField('活动价 - B 类','activityB',{prefix:'¥',inputType:'number'})}${productField('活动价 - C 类','activityC',{prefix:'¥',inputType:'number'})}
    ${productField('直播价','livePrice',{prefix:'¥',inputType:'number'})}${productField('红线价','floorPrice',{prefix:'¥',inputType:'number'})}
    <div class="product-section-title" style="margin-top:var(--sp-2)">商品信息</div>
-   ${productField('店家商品链接','storeUrl',{full:true,placeholder:'https://'})}${productField('库存','stock',{inputType:'number'})}${productField('详情页','detailPage')}
+   <div class="product-field full"><label>货品链接</label>${kpLinkEditor(S.productDraft?.storeUrl,true)}</div>${productField('库存','stock',{inputType:'number'})}${productField('详情页','detailPage')}
    ${productField('商品标签','tags',{full:true,placeholder:'多个标签用逗号分隔'})}
    <div class="product-section-title" style="margin-top:var(--sp-2)">经营数据</div>
    ${productField('平均销量','avgSales',{inputType:'number'})}${productField('平均销售额','avgRevenue',{prefix:'¥',inputType:'number'})}
@@ -636,6 +643,9 @@ function drawProductDrawer(){
 function saveProductDrawer(){
  const p=PRODS[S.productIndex],d=S.productDraft;if(!p||!d)return;
  const st=productStats(d);if(st.base<9){S.productValidate=true;S.productTab=0;drawProductDrawer();toast('请先补齐必填信息中的字段');return;}
+ const links=kpStoreLinks(d.storeUrl);
+ if(links.some(url=>!kpValidStoreUrl(url))){S.productTab=1;drawProductDrawer();kpValidateLinks(links,$('dw'));return;}
+ d.storeUrl=links;
  p.details=JSON.parse(JSON.stringify(d));if(p._blank)p.n=d.declarationName||'未命名产品';closeProductDrawer();kpRefresh();toast('产品信息已保存');
 }
 function closeProductDrawer(){S.productDraft=null;S.productIndex=null;S.productTab=0;S.productValidate=false;closeDw();}
@@ -652,7 +662,7 @@ const KP_FIELDS=[
  ['dailyPrice','日常价','commerce',96,'number'],['activityA','活动价-A类','commerce',110,'number'],
  ['activityB','活动价-B类','commerce',110,'number'],['activityC','活动价-C类','commerce',110,'number'],
  ['livePrice','直播价','commerce',96,'number'],['floorPrice','红线价','commerce',96,'number'],
- ['storeUrl','店家商品链接','commerce',220,'text'],['stock','库存','commerce',96,'number'],
+ ['storeUrl','货品链接','commerce',220,'text'],['stock','库存','commerce',96,'number'],
  ['detailPage','详情页','commerce',220,'text'],['tags','商品标签','commerce',180,'text'],
  ['avgSales','平均销量','commerce',110,'number'],['avgRevenue','平均销售额','commerce',116,'number'],
  ['customsLedger','海关账册料号','customs',170,'text'],['englishName','英文原名','customs',220,'text'],
@@ -706,13 +716,56 @@ function kpShortStoreUrl(value){
   return url.hostname+(shortPath?' / '+shortPath.replace(/^\//,''):'');
  }catch(e){return value;}
 }
+function kpStoreLinks(value){
+ const rows=Array.isArray(value)?value:String(value??'').split(/\r?\n/);
+ return rows.map(link=>String(typeof link==='string'?link:link?.url??'').trim()).filter(Boolean);
+}
+function kpValidStoreUrl(value){
+ if(!/^https?:\/\//i.test(value))return false;
+ try{return !!new URL(value).hostname;}catch{return false;}
+}
+function kpLinkRow(url=''){
+ return `<div class="kp-link-row"><input type="url" aria-label="货品链接" placeholder="https://" value="${esc(url)}" oninput="this.parentElement.querySelector('.kp-link-preview').innerHTML=kpOpenStoreLink(this.value.trim())"><span class="kp-link-preview">${kpOpenStoreLink(url)}</span><button type="button" class="kp-icon danger" title="移除链接" aria-label="移除链接" onclick="kpChangeLinkRow(this,true)"><i data-lucide="trash-2" aria-hidden="true"></i></button></div>`;
+}
+function kpOpenStoreLink(url){
+ return kpValidStoreUrl(url)?`<a class="kp-url-open" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="访问链接" aria-label="在新窗口访问货品链接">↗</a>`:'';
+}
+function kpLinkEditor(value,isDraft=false){
+ const links=kpStoreLinks(value);
+ return `<div class="kp-link-editor" ${isDraft?'data-product-draft oninput="kpSyncLinkDraft(this)"':''}><div class="kp-link-rows">${links.length?links.map(kpLinkRow).join(''):kpLinkRow()}</div><button type="button" class="btn ghost sm" onclick="kpChangeLinkRow(this)">＋ 添加链接</button></div>`;
+}
+function kpReadLinkRows(editor){
+ return [...editor.querySelectorAll('.kp-link-row input')].map(input=>input.value.trim());
+}
+function kpSyncLinkDraft(editor){if(S.productDraft)S.productDraft.storeUrl=kpReadLinkRows(editor);}
+function kpChangeLinkRow(button,remove=false){
+ const editor=button.closest('.kp-link-editor'),rows=editor.querySelector('.kp-link-rows');
+ if(remove){button.closest('.kp-link-row').remove();editor.lastElementChild.focus();}
+ else{rows.insertAdjacentHTML('beforeend',kpLinkRow());kpIcons();rows.lastElementChild.querySelector('input').focus();}
+ if(editor.hasAttribute('data-product-draft'))kpSyncLinkDraft(editor);
+}
+function kpValidateLinks(links,container){
+ const invalid=links.findIndex(url=>url&&!kpValidStoreUrl(url));
+ if(invalid===-1)return true;
+ container.querySelectorAll('.kp-link-row input[type="url"]')[invalid]?.focus();toast('请输入有效的 http 或 https 货品链接');return false;
+}
+function kpEditStoreLinks(i){
+ const p=PRODS[i];if(!p||S.kpFinishCellEdit?.(true)===false)return;
+ kpDialog('货品链接',kpLinkEditor(p.details.storeUrl),`<button class="btn ghost" onclick="closeMod()">取消</button><button class="btn" onclick="kpSaveStoreLinks(${i})">保存</button>`);
+ $('mod').querySelector('.kp-link-row input')?.focus();
+}
+function kpSaveStoreLinks(i){
+ const modal=$('mod'),editor=modal.querySelector('.kp-link-editor'),p=PRODS[i];if(!p||!editor)return;
+ const rows=kpReadLinkRows(editor);if(!kpValidateLinks(rows,modal))return;
+ p.details.storeUrl=kpStoreLinks(rows);closeMod();kpRefresh();
+ document.querySelector(`[data-product-row="${i}"] .kp-url-text`)?.focus({preventScroll:true});
+}
 function kpStoreUrlCell(p,i,label){
- const value=String(p.details.storeUrl||'').trim();
- if(!value)return `<div class="kp-cell kp-url-cell blank" role="button" tabindex="0" title="点击填写" aria-label="编辑${label}" onclick="kpEditCell(this,${i},'storeUrl')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();kpEditCell(this,${i},'storeUrl')}">—</div>`;
- const safe=esc(value),short=esc(kpShortStoreUrl(value));
+ const links=kpStoreLinks(p.details.storeUrl),first=links[0];
+ const text=links.length>1?`${links.length} 个链接`:first?kpShortStoreUrl(first):'＋ 添加链接';
  return `<div class="kp-cell kp-url-wrap">
-   <button type="button" class="kp-url-text" title="${safe}" aria-label="编辑${label}" onclick="kpEditCell(this.closest('.kp-url-wrap'),${i},'storeUrl')">${short}</button>
-   <a class="kp-url-open" href="${safe}" target="_blank" rel="noopener noreferrer" title="访问链接" aria-label="在新窗口访问商品链接" onclick="event.stopPropagation()">↗</a>
+   <button type="button" class="kp-url-text" title="${esc(links.length===1?first:label)}" aria-label="编辑${label}，${esc(text)}" onclick="kpEditStoreLinks(${i})">${esc(text)}</button>
+   ${links.length===1?kpOpenStoreLink(first):''}
   </div>`;
 }
 function kpImageName(file){return typeof file==='object'&&file?file.name||'图片':String(file||'图片');}
@@ -740,7 +793,7 @@ function kProds(){
   <div class="kp-scroll" tabindex="0" aria-label="产品信息表格"><table class="kp-table" style="width:${width}px"><colgroup><col style="width:48px">${columns.map(f=>`<col style="width:${f[3]}px">`).join('')}<col style="width:56px"></colgroup>
    <thead><tr><th scope="col" class="kp-status">状态</th>${columns.map(f=>`<th scope="col" class="${f[0]==='productImage'?'kp-main-image':f[0]==='declarationName'?'kp-name':''}">${f[1]}${f[2]==='required'?'<span class="req">*</span>':''}</th>`).join('')}<th scope="col" class="kp-ops">操作</th></tr></thead>
    <tbody>${PRODS.map((p,i)=>{const ok=productStats(p.details).base===9;return `<tr data-product-row="${i}"><td class="kp-status"><span class="kp-dot ${ok?'':'missing'}" role="img" aria-label="${ok?'必填信息完整':'必填信息待完善'}" title="${ok?'必填信息完整':'必填信息待完善'}"></span></td>${columns.map(f=>kpTableCell(p,i,f)).join('')}<td class="kp-ops"><div class="kp-row-actions"><button class="kp-icon danger" title="删除产品" aria-label="删除产品" onclick="kpAskDelete(${i})"><i data-lucide="trash-2"></i></button></div></td></tr>`;}).join('')}</tbody>
-  </table>${!PRODS.length?'<div class="kp-empty">暂无产品</div>':''}</div>${kpFieldNote()}
+  </table>${!PRODS.length?'<div class="kp-empty">暂无产品</div>':''}</div>
  </section>`;
 }
 function kpTobProducts(){
@@ -790,7 +843,6 @@ function kpEditCell(el,i,key){
   const input=document.createElement(type==='area'?'textarea':type==='select'?'select':'input');
   if(type==='select'){const choices=[...new Set(['',d[key]||'',...KP_SELECTS[key]])];choices.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v||'请选择';input.appendChild(o);});}
   if(type==='number'){input.type='number';input.min='0';input.step=['stock','avgSales'].includes(key)?'1':'any';}
-  if(key==='storeUrl'){input.type='text';input.placeholder='输入商品链接';input.autocomplete='url';}
   input.value=d[key]??'';input.setAttribute('aria-label',field[1]);el.appendChild(input);inputs=[input];
  }
  let finished=false;
@@ -801,8 +853,7 @@ function kpEditCell(el,i,key){
   if(invalid){toast('请输入有效的非负数值');inputs.find(input=>!input.checkValidity())?.focus();return false;}
   finished=true;if(save)kpSetValue(p,key,nextValue);
   if(S.kpFinishCellEdit===finish)S.kpFinishCellEdit=null;
-  if(key==='storeUrl')el.outerHTML=kpStoreUrlCell(p,i,field[1]);
-  else{const value=kpCellText(d,key);el.classList.remove('editing','invalid');el.classList.toggle('blank',value.blank);el.innerHTML=value.html;el.title=value.value||'点击填写';}
+  const value=kpCellText(d,key);el.classList.remove('editing','invalid');el.classList.toggle('blank',value.blank);el.innerHTML=value.html;el.title=value.value||'点击填写';
   kpSyncStatus(i);
   return true;
  };
@@ -832,7 +883,7 @@ function kpAddProduct(){
 }
 function kpDialog(title,body,foot){
  $('mod').classList.remove('asset-mode','plan-mode');
- $('mod').innerHTML=`<div class="mbox kp-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="kp-dialog-head"><h3>${esc(title)}</h3><button class="ib" onclick="closeMod()" title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></div><div class="kp-dialog-body">${body}</div><div class="kp-dialog-foot">${foot}</div></div>`;
+ $('mod').innerHTML=`<div class="mbox kp-dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="kp-dialog-head"><h3>${esc(title)}</h3><button class="ib" onclick="closeMod()" title="关闭" aria-label="关闭"><i data-lucide="x"></i></button></div><div class="kp-dialog-body">${body}</div>${foot?`<div class="kp-dialog-foot">${foot}</div>`:''}</div>`;
  $('mod').classList.add('on');kpIcons();
 }
 function kpAskDelete(i){
@@ -927,7 +978,7 @@ async function kpDownloadTemplate(){
 function kpNormHeader(v){return String(v||'').replace(/[\s*\/\-_:：·.（）()×]/g,'').toLowerCase();}
 function kpParseImport(rows,business=S.kpBusiness){
  const tob=business==='tob',fields=tob?KP_TOB_FIELDS:KP_FIELDS,map=new Map();fields.forEach(f=>{[f[0],f[1]].forEach(label=>map.set(kpNormHeader(label),f[0]));});
- const aliases=tob?{产品图:'productImage',产品图片URL:'productImage',SKU:'sku'}:{产品图:'productImage',产品图片URL:'productImage',包装图URL:'packageImage',净重:'netWeight',规格:'dimensions','规格CM(长*宽*高)':'dimensions',SKU:'sku'};
+ const aliases=tob?{产品图:'productImage',产品图片URL:'productImage',SKU:'sku'}:{产品图:'productImage',产品图片URL:'productImage',包装图URL:'packageImage',净重:'netWeight',规格:'dimensions','规格CM(长*宽*高)':'dimensions',店家商品链接:'storeUrl',SKU:'sku'};
  Object.entries(aliases).forEach(([label,key])=>map.set(kpNormHeader(label),key));
  const expected=tob?'productName':'declarationName',foreign=tob?'商品申报名称':'产品名称';
  if(rows.length&&!Object.keys(rows[0]).some(header=>map.get(kpNormHeader(header))===expected)&&Object.keys(rows[0]).some(header=>kpNormHeader(header)===kpNormHeader(foreign)))return {products:[],duplicates:0,wrongTemplate:true};
@@ -937,6 +988,7 @@ function kpParseImport(rows,business=S.kpBusiness){
   Object.entries(row).forEach(([header,raw])=>{
    const key=map.get(kpNormHeader(header)),value=String(raw??'').trim();if(!key||!value)return;found=true;
    if(key==='sku'){p.sku=value;return;}
+   if(key==='storeUrl'){p.details[key]=kpStoreLinks(value);return;}
    if(key==='productImage'||key==='packageImage'){p.details[key]=value.split(/[\n|]+/).map(v=>v.trim()).filter(kpSafeImageUrl).map((url,n)=>({name:`${key==='productImage'?'产品图':'包装图'}${n+1}`,url}));return;}
    if(key==='dimensions'){const dims=value.split(/[xX×*＊]/).map(v=>v.trim().replace(/\s*cm$/i,''));if(dims.length===3&&dims.every(v=>v!==''&&Number.isFinite(Number(v))&&Number(v)>=0))kpSetValue(p,key,dims);return;}
    p.details[key]=key==='isPhysical'?({'true':'是','false':'否','1':'是','0':'否','yes':'是','no':'否'}[value.toLowerCase()]||value):value;
