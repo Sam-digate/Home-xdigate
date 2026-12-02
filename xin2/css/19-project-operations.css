@@ -1,0 +1,51 @@
+.ops-properties>header{display:flex;justify-content:flex-end;margin-bottom:var(--sp-3)}
+.ops-properties>header svg{width:14px;height:14px;flex:none}
+.ops-property-card{flex-direction:column;align-items:stretch;gap:var(--sp-1)}
+.ops-property-name{color:var(--t1);font-size:var(--fs-md);overflow-wrap:anywhere}
+.ops-property-value{min-width:0;color:var(--t2);font-size:var(--fs-sm);line-height:1.55;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ops-property-meta{color:var(--t3);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ops-empty{color:var(--t3);font-size:var(--fs-sm)}
+.ops-drawer-footer[hidden]{display:none}
+.ops-editor,.ops-custom-value,.ops-list-editor,.ops-list-rows{display:grid;gap:var(--sp-3)}
+.ops-editor input,.ops-editor select,.ops-editor textarea:not(.kb-content-editor){min-width:0;padding:var(--sp-2) 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--t1);font:inherit}
+.ops-editor label{display:grid;gap:var(--sp-1);font-size:var(--fs-sm);font-weight:500}
+.ops-editor-hint{color:var(--t2);font-size:var(--fs-sm)}
+.ops-editor textarea:not(.kb-content-editor){resize:vertical;min-height:70px}
+.kb-content-editor[name="owners"]{overflow-y:auto;resize:vertical}
+.ops-read-content{white-space:pre-wrap;overflow-wrap:anywhere}
+.ops-read-content a{color:var(--primary)}
+.ops-test-orders-table table{min-width:610px}
+.ops-list-testOrders .ops-test-orders-table table{min-width:704px}
+.ops-test-orders-table td{overflow-wrap:anywhere}
+.ops-test-order-source{display:block;color:var(--t3);font-size:var(--fs-xs)}
+.ops-test-order-note{white-space:pre-wrap}
+.ops-test-order-tools{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:var(--sp-2)}
+.ops-editor .ops-test-orders-table input,.ops-editor .ops-test-orders-table textarea{width:100%;padding:var(--sp-2) 6px;min-height:36px}
+.ops-editor .ops-test-orders-table textarea{display:block}
+.ops-list-editor>button{justify-self:start}
+.ops-list-funding>button{justify-self:end}
+.ops-list-row{display:grid;gap:var(--sp-2);align-items:center}
+.ops-list-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.ops-list-funding .ops-list-row{grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.ops-list-funding .ops-list-row{padding:var(--sp-3);border:1px solid var(--border);border-radius:var(--r-sm)}
+.ops-funding-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(190px,1.65fr);align-items:start;gap:var(--sp-2)}
+.ops-funding-fields select,.ops-budget-fields input{min-height:38px}
+.ops-optional{margin-left:var(--sp-1);color:var(--t3);font-size:var(--fs-xs);font-weight:400}
+.ops-funding-note{grid-column:1/-1}
+.ops-editor textarea[name="note"]{min-height:54px}
+.ops-period-field{display:grid;min-width:0;gap:var(--sp-1);font-size:var(--fs-sm);font-weight:500}
+.ops-budget-fields[hidden]+.ops-period-field{grid-column:2/-1}
+.ops-period-picker{position:relative;width:min(304px,100%);min-width:0}
+.ops-period-picker summary{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-height:38px;padding:var(--sp-2) 10px;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--t1);cursor:pointer;list-style:none}
+.ops-period-picker summary::-webkit-details-marker{display:none}
+.ops-period-picker[open] summary,.ops-period-picker summary:hover{border-color:var(--primary-lt)}
+.ops-period-picker summary svg{width:15px;height:15px;flex:none;color:var(--primary)}
+.ops-period-calendar{position:absolute;z-index:5;top:calc(100% + 6px);right:0;width:min(304px,calc(100vw - 64px));padding:var(--sp-3);overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);box-shadow:var(--sh-md)}
+.ops-period-calendar.opens-above{top:auto;bottom:calc(100% + 6px)}
+.ops-editor a{color:var(--primary)}
+.ops-editor .ops-list-row>button{justify-self:end}
+.ops-drawer-footer .ops-delete{background:var(--surface);color:var(--danger-fg);border-color:var(--danger-bd)}
+@media(max-width:500px){
+ .ops-funding-fields{grid-template-columns:minmax(0,1fr)}
+ .ops-budget-fields[hidden]+.ops-period-field{grid-column:auto}
+}

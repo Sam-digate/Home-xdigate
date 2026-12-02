@@ -353,19 +353,20 @@ try{
 }catch(e){}
 const drawerExpandObserver=new MutationObserver(()=>syncDrawerExpandControl());
 drawerExpandObserver.observe($('dw'),{childList:true});
-const opensWorkByDefault=!location.hash&&permissionCanAccessView('work');
+const opensKnowledgeByDefault=!location.hash&&permissionHasPage('know.src');
+const opensWorkByDefault=!location.hash&&!opensKnowledgeByDefault&&permissionCanAccessView('work');
 const defaultCreatorIntake=opensWorkByDefault?creatorTask('t-douyin-creators'):null;
-if(opensWorkByDefault){
+if(opensKnowledgeByDefault){
+ S.view='know';
+ S.kgrp='src';
+ S.ktab=KB_DEFAULT_SOURCE_TAB;
+ S.tid=null;
+ S.hist=[];
+}else if(opensWorkByDefault){
  S.view=defaultCreatorIntake?'thread':'work';
  S.tid=defaultCreatorIntake?defaultCreatorIntake.id:null;
  S.hist=[];
  if(defaultCreatorIntake&&canAdjustPrestartPlan(defaultCreatorIntake))openCreatorIntakeForm(defaultCreatorIntake);
-}else if(!location.hash&&permissionHasPage('know.src')){
- S.view='know';
- S.kgrp='src';
- S.ktab=KGRP.src.tabs.indexOf('品牌动态');
- S.tid=null;
- S.hist=[];
 }else if(!location.hash&&permissionCanAccessView('agent')){
  S.view='agent';
  S.tid=null;

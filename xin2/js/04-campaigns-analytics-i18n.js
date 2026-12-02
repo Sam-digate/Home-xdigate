@@ -699,15 +699,18 @@ function analyticsDatePicker(){
   <div id="ana-range-panel" class="ana-range-panel" role="dialog" aria-label="选择日期范围" onclick="event.stopPropagation()" hidden></div></div>`;
 }
 function analyticsDateKey(date){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
+function dateRangeCalendarHTML({year,month,start,end,pending},moveMonth,selectDate){
+ const first=new Date(year,month,1),offset=(first.getDay()+6)%7,today=analyticsDateKey(new Date());
+ const days=Array.from({length:42},(_,i)=>{
+  const date=new Date(year,month,i-offset+1),key=analyticsDateKey(date),endpoint=key===start||key===end;
+  return `<button type="button" class="ana-calendar-day ${date.getMonth()!==month?'other':''} ${key>=start&&key<=end?'in-range':''} ${endpoint?'endpoint':''} ${key===today?'today':''}" data-date="${key}" aria-label="${key}${key===start?'，开始日期':''}${key===end&&!pending?'，结束日期':''}" aria-pressed="${endpoint}" onclick="${selectDate}('${key}',this)">${date.getDate()}</button>`;
+ }).join('');
+ return `<div class="ana-calendar-head"><button type="button" class="ana-calendar-nav" data-month="prev" aria-label="上个月" onclick="${moveMonth}(-1,this)">‹</button><span class="ana-calendar-title">${year} 年 ${month+1} 月</span><button type="button" class="ana-calendar-nav" data-month="next" aria-label="下个月" onclick="${moveMonth}(1,this)">›</button></div><div class="ana-calendar-grid">${['一','二','三','四','五','六','日'].map(d=>`<span class="ana-calendar-week">${d}</span>`).join('')}${days}</div><div class="ana-calendar-hint" role="status">${pending?start+' 起 · 请选择结束日期':'点选开始日期，再点结束日期'}</div>`;
+}
 function drawAnalyticsCalendar(){
  const panel=$('ana-range-panel'),draft=S.anaRangeDraft;if(!panel||!draft)return;
- const range=analyticsDateRange(),start=draft.start||range.start,end=draft.start?draft.start:range.end;
- const first=new Date(draft.year,draft.month,1),offset=(first.getDay()+6)%7,today=analyticsDateKey(new Date());
- const days=Array.from({length:42},(_,i)=>{
-  const date=new Date(draft.year,draft.month,i-offset+1),key=analyticsDateKey(date),endpoint=key===start||key===end;
-  return `<button class="ana-calendar-day ${date.getMonth()!==draft.month?'other':''} ${key>=start&&key<=end?'in-range':''} ${endpoint?'endpoint':''} ${key===today?'today':''}" data-date="${key}" aria-label="${key}${key===start?'，开始日期':''}${key===end?'，结束日期':''}" aria-pressed="${endpoint}" onclick="selectAnalyticsDate('${key}')">${date.getDate()}</button>`;
- }).join('');
- panel.innerHTML=`<div class="ana-calendar-head"><button class="ana-calendar-nav" data-month="prev" aria-label="上个月" onclick="moveAnalyticsMonth(-1)">‹</button><span class="ana-calendar-title">${draft.year} 年 ${draft.month+1} 月</span><button class="ana-calendar-nav" data-month="next" aria-label="下个月" onclick="moveAnalyticsMonth(1)">›</button></div><div class="ana-calendar-grid">${['一','二','三','四','五','六','日'].map(d=>`<span class="ana-calendar-week">${d}</span>`).join('')}${days}</div><div class="ana-calendar-hint" role="status">${draft.start?draft.start+' 起 · 请选择结束日期':'点选开始日期，再点结束日期'}</div>`;
+ const range=analyticsDateRange(),start=draft.start||range.start,end=draft.start||range.end;
+ panel.innerHTML=dateRangeCalendarHTML({...draft,start,end,pending:!!draft.start},'moveAnalyticsMonth','selectAnalyticsDate');
 }
 function moveAnalyticsMonth(offset){
  const draft=S.anaRangeDraft;if(!draft)return;

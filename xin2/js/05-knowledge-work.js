@@ -254,8 +254,10 @@ function openDSBulkTaskForm(){
  openNew(null,prefill,'');
 }
 
-const KGRP={src:{n:'来源',d:'Agent 读的东西',tabs:['品牌','品牌动态','产品','素材','品牌文件','达人','热点','数据源']},
+const KB_OPERATIONS_TAB='运营信息卡片';
+const KGRP={src:{n:'来源',d:'Agent 读的东西',tabs:['品牌','品牌动态',KB_OPERATIONS_TAB,'产品','素材','品牌文件','达人','热点','数据源']},
  out:{n:'产出',d:'Agent 写的东西',tabs:['已保存产出','在线文档','模板']}};
+const KB_DEFAULT_SOURCE_TAB=KGRP.src.tabs.indexOf(KB_OPERATIONS_TAB);
 function knowledgeActiveBrand(){
  if(!S.kbrand||!KNOWLEDGE_BRANDS.some(brand=>brand.id===S.kbrand))S.kbrand=KNOWLEDGE_BRANDS[0].id;
  return KNOWLEDGE_BRANDS.find(brand=>brand.id===S.kbrand)||KNOWLEDGE_BRANDS[0];
@@ -288,14 +290,14 @@ function kComplete(){const entries=knowledgeBrandEntries(),f=entries.filter(x=>x
 function vKnow(){
  if(S.kgrp===undefined)S.kgrp='src';
  if(!permissionHasPage(`know.${S.kgrp}`))S.kgrp=permissionHasPage('know.src')?'src':'out';
- if(S.ktab===undefined)S.ktab=S.kgrp==='src'?KGRP.src.tabs.indexOf('品牌动态'):0;
+ if(S.ktab===undefined)S.ktab=S.kgrp==='src'?KB_DEFAULT_SOURCE_TAB:0;
  if(S.kdom===undefined)S.kdom='全部';
  const G=KGRP[S.kgrp],entries=knowledgeBrandEntries(),activeBrand=knowledgeActiveBrand(),c=kComplete(),stale=entries.filter(x=>x.stale).length,dsAlerts=dsAttentionCount();
  return `<div class="wrap">
   <div class="eyebrow">平台 · 知识库</div><h1>知识库</h1>
   <div class="sub">Agent 读的（来源）和 Agent 写的（产出）分开放。保存后的产出可以在这里查看、检索和复用。</div>
   <div class="bar">
-    <div class="seg">${Object.keys(KGRP).filter(k=>permissionHasPage(`know.${k}`)).map(k=>`<button class="${S.kgrp===k?'on':''}" onclick="S.kgrp='${k}';S.ktab=${k==='src'?KGRP.src.tabs.indexOf('品牌动态'):0};S.kdom='全部';render()">${KGRP[k].n} · ${KGRP[k].d}</button>`).join('')}</div>
+    <div class="seg">${Object.keys(KGRP).filter(k=>permissionHasPage(`know.${k}`)).map(k=>`<button class="${S.kgrp===k?'on':''}" onclick="S.kgrp='${k}';S.ktab=${k==='src'?KB_DEFAULT_SOURCE_TAB:0};S.kdom='全部';render()">${KGRP[k].n} · ${KGRP[k].d}</button>`).join('')}</div>
   </div>
   <div class="bar" style="margin:var(--sp-4) 0 14px;gap:var(--sp-2);flex-wrap:wrap">
     <div class="seg">${G.tabs.map((t,i)=>`<button class="${S.ktab===i?'on':''}" onclick="S.ktab=${i};render()">${t}${t==='数据源'&&dsAlerts?`<span class="kb-tab-alert num">${dsAlerts}</span>`:''}</button>`).join('')}</div>
@@ -321,6 +323,7 @@ function kBody(){
  const t=KGRP[S.kgrp].tabs[S.ktab];
  if(t==='品牌')return kBrand();
  if(t==='品牌动态')return kBrandUpdates();
+ if(t===KB_OPERATIONS_TAB)return kProjectOperations();
  if(t==='产品')return kProductSources();
  if(t==='素材')return kAssets();
  if(t==='品牌文件')return kBrandFiles();
