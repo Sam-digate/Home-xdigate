@@ -353,10 +353,16 @@ try{
 }catch(e){}
 const drawerExpandObserver=new MutationObserver(()=>syncDrawerExpandControl());
 drawerExpandObserver.observe($('dw'),{childList:true});
-const opensKnowledgeByDefault=!location.hash&&permissionHasPage('know.src');
-const opensWorkByDefault=!location.hash&&!opensKnowledgeByDefault&&permissionCanAccessView('work');
+const opensAgentWorkByDefault=!location.hash&&permissionCanAccessView('agent')&&permissionHasPage('work');
+const opensKnowledgeByDefault=!location.hash&&!opensAgentWorkByDefault&&permissionHasPage('know.src');
+const opensWorkByDefault=!location.hash&&!opensAgentWorkByDefault&&!opensKnowledgeByDefault&&permissionCanAccessView('work');
 const defaultCreatorIntake=opensWorkByDefault?creatorTask('t-douyin-creators'):null;
-if(opensKnowledgeByDefault){
+if(opensAgentWorkByDefault){
+ S.view='agent';
+ S.atab=AGENT_WORK_TAB;
+ S.tid=null;
+ S.hist=[];
+}else if(opensKnowledgeByDefault){
  S.view='know';
  S.kgrp='src';
  S.ktab=KB_DEFAULT_SOURCE_TAB;
