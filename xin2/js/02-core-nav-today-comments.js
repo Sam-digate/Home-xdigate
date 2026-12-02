@@ -39,6 +39,7 @@ function goBack(){
 }
 function go(v,id,opt){closeSb();S.fopen=null;
  if(v==='know'&&opt?.nav&&permissionHasPage('know.src')){S.kgrp='src';S.ktab=KB_DEFAULT_SOURCE_TAB;}
+ if(v==='agent'&&opt?.nav&&permissionHasPage('work'))S.atab=AGENT_WORK_TAB;
  if(v==='thread'&&T.find(t=>t.id===id)?.deletedAt){toast('来源任务已删除，可从「已删除任务」中恢复');return;}
  if(!permissionCanAccessView(v)){toast('你没有访问该页面的权限');const fallback=permissionFirstView();if(S.view!==fallback){S.view=fallback;S.tid=null;S.hist=[];renderNav();render();$('view').scrollTo(0,0);}return;}
  const from=navState(),to={view:v,tid:id||null};
