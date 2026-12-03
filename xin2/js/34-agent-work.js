@@ -123,14 +123,34 @@ function agentWorkCard(row) {
 }
 
 function agentWorkView() {
- const state = agentWorkState();
- if (state.phase === 'idle') loadAgentWorkDemo();
- if (state.phase === 'loading') return '<div class="allclear" role="status">正在加载 Agent 工作…</div>';
- if (state.phase === 'error') return `<div class="allclear" role="status">Agent 工作加载失败。<button type="button" class="btn ghost sm" onclick="loadAgentWorkDemo();render()">重试</button></div>`;
+ const stats = S.agentWorkPanel === 'stats';
+ const tabs = `<div class="seg" role="group" aria-label="Agent 工作视图">
+  <button type="button" class="${stats ? '' : 'on'}" aria-pressed="${!stats}" onclick="selectAgentWorkPanel('tasks')">任务清单</button>
+  <button type="button" class="${stats ? 'on' : ''}" aria-pressed="${stats}" onclick="selectAgentWorkPanel('stats')">产出统计</button>
+ </div>`;
+ return stats ? agentOutputStatsView(tabs) : agentWorkTasksView(tabs);
+}
 
+function selectAgentWorkPanel(panel) {
+ S.agentWorkPanel = panel;
+ render();
+ document.querySelector('.agent-work-subnav .seg button[aria-pressed="true"]')?.focus();
+}
+
+function agentWorkCanViewDemo() {
  const member = permissionCurrentMember();
  const projects = member?.role === 'member' ? member.projects : permissionCurrentTenantAdmin()?.projects;
- const visible = (projects && !projects.includes('a80') ? [] : state.rows).map(row => ({
+ return permissionHasPage('work') && (!projects || projects.includes('a80'));
+}
+
+function agentWorkTasksView(tabs) {
+ const state = agentWorkState();
+ if (state.phase === 'idle') loadAgentWorkDemo();
+ const navigation = `<div class="bar agent-work-subnav">${tabs}</div>`;
+ if (state.phase === 'loading') return `${navigation}<div class="allclear" role="status">正在加载 Agent 工作…</div>`;
+ if (state.phase === 'error') return `${navigation}<div class="allclear" role="status">Agent 工作加载失败。<button type="button" class="btn ghost sm" onclick="loadAgentWorkDemo();render()">重试</button></div>`;
+
+ const visible = (agentWorkCanViewDemo() ? state.rows : []).map(row => ({
   ...row,
   task: T.find(task => task.id === row.taskId && !task.deletedAt && !task.restoredPending)
  })).filter(row => row.task);
@@ -149,13 +169,13 @@ function agentWorkView() {
   return `<option value="${id}" ${state.agentId === id ? 'selected' : ''}>${name} · 未完成 ${active.length} · 逾期 ${active.filter(row => row.overdue).length}</option>`;
  }).join('');
  return `<section class="agent-work" aria-label="Agent 工作">
-  <div class="agent-work-toolbar">
+  <div class="bar agent-work-subnav">${tabs}<div class="agent-work-toolbar">
    <select id="agent-work-agentId" aria-label="执行 Agent" onchange="setAgentWorkFilter('agentId',this.value)"><option value="">全部 Agent</option>${agentOptions}</select>
    ${agentWorkAssignerFilter(assigners, assignedBy)}
    <select id="agent-work-status" aria-label="任务范围" onchange="setAgentWorkFilter('status',this.value)"><option value="open">未完成</option><option value="all" ${state.status === 'all' ? 'selected' : ''}>含近期完成</option></select>
    ${state.status === 'all' ? '<span class="agent-work-hint">含最近 30 天已完成的任务</span>' : ''}
    <span class="agent-work-count" role="status">未完成 <b class="num">${open.length}</b> · <span class="${overdue ? 'is-overdue' : ''}">逾期 <b class="num">${overdue}</b></span></span>
-  </div>
+  </div></div>
   ${rows.length ? `<div>${rows.slice(first, first + AGENT_WORK_PAGE_SIZE).map(agentWorkCard).join('')}</div>`
    : '<div class="allclear">当前筛选下暂无任务。</div>'}
   ${rows.length ? `<footer class="agent-work-pagination"><span aria-live="polite">第 ${first + 1}–${Math.min(first + AGENT_WORK_PAGE_SIZE, rows.length)} 条 · 共 ${rows.length} 条</span>
