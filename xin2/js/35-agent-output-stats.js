@@ -22,8 +22,6 @@ const AGENT_OUTPUT_DEMO = [
  ['vera', 'Sophie', '整理竞品活动信息', -2, 'done', -1, 5],
  ['vera', 'Sophie', '筛选小红书种草候选达人', -2, 'running'],
  ['vera', 'Sophie', '同步达人近期发布记录', -3, 'failed', -2],
- ['vera', '', '归纳店铺咨询趋势', 0, 'running'],
- ['vera', '', '汇总近期售后问题', -9, 'done', -7, 4],
  ['kai', 'Nova', '核对视频成片字幕', 0, 'running'],
  ['kai', 'Nova', '汇总天猫活动投放数据', -1, 'failed', 0],
  ['kai', 'Nova', '生成精华商品卖点摘要', -5, 'done', -3, 4],
@@ -190,7 +188,7 @@ function agentOutputStatsView(tabs) {
     return `<th scope="col"${sorted ? ` aria-sort="${state.direction === 'asc' ? 'ascending' : 'descending'}"` : ''}><button type="button" id="agent-output-sort-${key}" onclick="sortAgentOutput('${key}')">${label}<span aria-hidden="true">${sorted ? (state.direction === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>`;
    }).join('')}</tr></thead><tbody>${rows.map(row => `<tr>
     <td><button type="button" class="agent-output-name" data-person="${esc(row.person)}" aria-label="${esc(`${agentOutputName(row.agent)} · ${agentOutputPersonLabel(row.person)}`)}" onclick="openAgentOutputStats('${row.agent}',this.dataset.person)">${esc(agentOutputName(row.agent))}</button></td>
-    <td>${row.person ? `代 ${esc(row.person)}` : '未代发起'}</td>
+    <td>代 ${esc(row.person)}</td>
     ${AGENT_OUTPUT_TASK_FILTERS.map(key => `<td><button type="button" class="agent-output-count" data-person="${esc(row.person)}" aria-label="${esc(`${agentOutputName(row.agent)} · ${agentOutputPersonLabel(row.person)} · ${AGENT_OUTPUT_COLUMNS[key]} ${row[key]} 条`)}" onclick="openAgentOutputStats('${row.agent}',this.dataset.person,'${key}')">${row[key]}</button></td>`).join('')}
     <td>${row.scoreCount ? `${agentOutputRating(row).toFixed(1)} / 5` : '—'}</td>
    </tr>`).join('')}</tbody></table></div>` : `<div class="allclear">${agentWorkCanViewDemo() ? '所选时间段暂无任务。' : '还没有机器人通过 MCP 建过任务。'}</div>`}
@@ -198,7 +196,7 @@ function agentOutputStatsView(tabs) {
 }
 
 function agentOutputPersonLabel(person) {
- return person ? `代 ${person} 发起` : '未代发起';
+ return `代 ${person} 发起`;
 }
 
 function agentOutputTaskDetails(tasks, filter = 'total') {
