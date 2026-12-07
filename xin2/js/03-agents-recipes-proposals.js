@@ -6,14 +6,16 @@ function prestartAgents(){return REG.filter(a=>prestartPlanPreset(a.id)&&a.b==='
 function prestartPlanNode(t){
  if(t.demoDouyinRecommendation)return creatorAgentNode(t);
  const pending=canAdjustPrestartPlan(t),a=AG[t.ag]||{},p=t.plan,d=S.prestartDraft?.tid===t.id?S.prestartDraft:null;
+ const slack=t.slackTaskAgent;
  const agentIds=t.agents?.length?t.agents:[t.ag];
  const manual=S.prestartManualTid===t.id;
  const rejecting=S.prestartReject?.tid===t.id;
  const rejected=p.status==='rejected';
  const planState=rejected?'未通过':pending?'待确认':t.st==='ask'?'已确认 · 等待补充':t.st==='done'?'已完成':t.st==='review'?'待审批':'已确认 · 执行中';
  return `<div class="node ${pending||rejected?'wait':['ask','review','done'].includes(t.st)?'ok':'act'}"><div class="nlab">计划 · PLAN</div><div class="bub prestart-plan">
-  ${agentIds.length>1?`<div class="prestart-pair-head"><div class="prestart-pair-meta"><span class="chip mut">计划 v${p.v}</span><span class="tm">${planState}</span></div><div class="prestart-agent-pair">${agentIds.map(id=>{const label=t.agentLabels?.[id]||agentLabel(id),state=t.agentStates?.[id]||'待确认';return `<button class="prestart-agent-card" onclick="openTrace('${id}','${t.id}')" title="查看${esc(label)}运行状态">${AV(id,26)}<span class="prestart-agent-name">${esc(label)}</span><span class="prestart-agent-state">${esc(state)}</span></button>`;}).join('')}</div></div>`:`<div class="who agent-run-hit" role="button" tabindex="0" onclick="openTrace('${t.ag}','${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTrace('${t.ag}','${t.id}')}" title="查看运行状态"><span class="avs" style="background:${a.c}">${a.s}</span><span class="nm">${esc(a.n)}</span><span class="chip mut">计划 v${p.v}</span><span class="tm">${planState}</span></div>`}
-  <div class="prestart-summary">${esc(p.tx)}</div>
+  ${slack?`<div class="who">${slackTaskAgentAvatar(slack)}<span class="nm">${esc(slack.name)}</span><span class="chip dom">Slack Agent</span><span class="chip mut">计划 v${p.v}</span><span class="tm">${planState}</span></div>`
+  :agentIds.length>1?`<div class="prestart-pair-head"><div class="prestart-pair-meta"><span class="chip mut">计划 v${p.v}</span><span class="tm">${planState}</span></div><div class="prestart-agent-pair">${agentIds.map(id=>{const label=t.agentLabels?.[id]||agentLabel(id),state=t.agentStates?.[id]||'待确认';return `<button class="prestart-agent-card" onclick="openTrace('${id}','${t.id}')" title="查看${esc(label)}运行状态">${AV(id,26)}<span class="prestart-agent-name">${esc(label)}</span><span class="prestart-agent-state">${esc(state)}</span></button>`;}).join('')}</div></div>`:`<div class="who agent-run-hit" role="button" tabindex="0" onclick="openTrace('${t.ag}','${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTrace('${t.ag}','${t.id}')}" title="查看运行状态"><span class="avs" style="background:${a.c}">${a.s}</span><span class="nm">${esc(a.n)}</span><span class="chip mut">计划 v${p.v}</span><span class="tm">${planState}</span></div>`}
+  <div class="prestart-summary">${esc(slack?slackTaskAgentDescription(slack):p.tx)}</div>
   ${rejected?`<div class="prestart-rejected-note"><b>不通过原因：</b>${esc(p.feedback||'未填写')}</div>`:''}
   ${pending?(manual?`<div class="prestart-plan-editor"><div class="fld" style="margin:0"><label>执行 Agent</label><select id="prestart-agent-select">${prestartAgents().map(x=>`<option value="${x.id}" ${x.id===t.ag?'selected':''}>${esc(nick(x.id)||x.n)}</option>`).join('')}</select></div>
    <div class="prestart-plan-editor-actions"><button class="btn sm" onclick="saveManualPrestart('${t.id}')">保存调整</button><button class="btn ghost sm" onclick="cancelManualPrestart('${t.id}')">取消</button></div></div>`:d?`<div class="prestart-plan-editor">
@@ -23,7 +25,7 @@ function prestartPlanNode(t){
    <textarea rows="2" aria-label="不通过原因" placeholder="填写不通过原因" oninput="setPrestartReject(this.value)">${esc(S.prestartReject.tx)}</textarea>
    <div class="prestart-plan-editor-actions"><button class="btn sm" onclick="confirmPrestartReject('${t.id}')">确定</button><button class="btn ghost sm" onclick="cancelPrestartReject('${t.id}')">取消</button></div>
   </div>`:`<div class="prestart-plan-actions"><button class="btn ghost sm" onclick="openPrestartPlan('${t.id}')">调整计划 ↗</button><button class="btn ghost sm" onclick="openManualPrestart('${t.id}')">手动调整</button><button class="btn sm" onclick="startPrestartPlan('${t.id}')">确认并开始</button><button class="prestart-reject-link" onclick="openPrestartReject('${t.id}')">不通过</button></div>`):''}
-  ${!pending&&!rejected&&t.st!=='done'&&!t.generalAgentDemo?`<div style="margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--hairline)"><button class="btn ghost sm" onclick="promoteThread()">变成例行 ↗</button></div>`:''}
+  ${!slack&&!pending&&!rejected&&t.st!=='done'&&!t.generalAgentDemo?`<div style="margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--hairline)"><button class="btn ghost sm" onclick="promoteThread()">变成例行 ↗</button></div>`:''}
  </div></div>`;
 }
 function manualPrestartAgents(t){
@@ -34,28 +36,55 @@ function manualPrestartAgents(t){
 }
 function manualPrestartDrawer(){
  const t=T.find(x=>x.id===S.prestartAgentTid);if(!t)return;
- const list=manualPrestartAgents(t),picks=Array.isArray(S.prestartAgentPick)?S.prestartAgentPick:[];
+ const list=manualPrestartAgents(t),slackAgents=availableSlackTaskAgents(t),picks=Array.isArray(S.prestartAgentPick)?S.prestartAgentPick:[];
+ const source=slackAgents.length&&S.prestartAgentSource==='slack'?'slack':'xdigate';
+ const count=source==='slack'?slackAgents.length:list.length;
+ const sources=[['xdigate','X-Digate Agent'],['slack','Slack Agent']];
+ const selectedSlack=slackAgents.find(agent=>picks.includes(agent.id));
+ const selection=selectedSlack?slackTaskAgentSelection(selectedSlack):picks.length
+  ?slackPickerText(`已选 X-Digate Agent · ${picks.length} 个`,`X-Digate Agents selected · ${picks.length}`)
+  :slackPickerText('请选择一种执行来源','Choose an Agent source');
  $('dw').innerHTML=`<div class="dw-h">
   <button class="ib" onclick="closeDw()" title="关闭"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
-  <div style="flex:1;min-width:0"><div class="ty">调整计划 · Agent</div><h3>选择执行 Agent</h3></div>
-  <span class="chip mut">${list.length} 个可用</span></div>
- <div class="dw-b"><div class="manual-agent-list">${list.map(a=>{const m=agAdmin(a),order=picks.indexOf(a.id),on=order>=0;return `<button class="manual-agent-row ${on?'on':''}" onclick="selectManualPrestartAgent('${a.id}')" aria-pressed="${on}">
+  <div style="flex:1;min-width:0"><div class="ty">${slackPickerText('调整计划 · Agent','Adjust plan · Agent')}</div><h3>${slackPickerText('选择执行 Agent','Choose an Agent')}</h3></div>
+  <span class="chip mut">${slackPickerText(`${count} 个可用`, `${count} available`)}</span></div>
+ ${slackAgents.length?`<div class="manual-agent-source">
+  <div class="seg manual-agent-source-options" role="radiogroup" aria-label="${slackPickerText('执行来源','Agent source')}">
+   ${sources.map(([id,label])=>`<label><input type="radio" name="manual-prestart-source" id="manual-prestart-source-${id}" value="${id}" ${source===id?'checked':''} aria-controls="manual-prestart-panel" onchange="selectManualPrestartSource(this.value)"><span>${label}</span><i class="manual-agent-source-check" aria-hidden="true"></i></label>`).join('')}
+  </div>
+ </div>`:''}
+ <div class="dw-b" id="manual-prestart-panel"><div class="manual-agent-list">
+  ${source==='slack'?slackAgents.map(agent=>slackTaskAgentOption(agent,picks.includes(agent.id),`selectManualPrestartAgent('${agent.id}')`)).join(''):list.map(a=>{const m=agAdmin(a),order=picks.indexOf(a.id),on=order>=0;return `<button class="manual-agent-row ${on?'on':''}" onclick="selectManualPrestartAgent('${a.id}')" aria-pressed="${on}">
   ${AV(a.id,36)}<span class="manual-agent-main"><span class="manual-agent-head"><span class="odot on"></span><span class="manual-agent-name">${esc(a.nick)}</span><span class="chip lv">${LV[a.lv].k} ${LV[a.lv].n}</span><span class="chip dom">${esc(a.dom)}</span></span>
   <span class="manual-agent-desc">${esc(a.d)}</span><span class="manual-agent-meta">成功率 ${a.ok}% · 平均评分 ${m.rating} · 准时率 ${m.ontime} · 风险 ${m.risk}</span></span>
-  <span class="manual-agent-check">${on?order+1:''}</span></button>`}).join('')}</div></div>
- <div class="dw-f"><button class="btn" onclick="confirmManualPrestartAgent()" ${picks.length?'':'disabled'}>确认选择${picks.length?'（'+picks.length+'）':''}</button><button class="btn ghost" onclick="closeDw()">取消</button><span style="margin-left:auto;font-size:var(--fs-xs);color:var(--t3)">按选择顺序执行 · 确认后仍需批准计划</span></div>`;
+  <span class="manual-agent-check">${on?order+1:''}</span></button>`}).join('')||`<div class="allclear">${slackPickerText('暂无可用的 X-Digate Agent','No X-Digate Agents available')}</div>`}</div></div>
+ <div class="dw-f manual-agent-footer"><button class="btn" onclick="confirmManualPrestartAgent()" ${picks.length?'':'disabled'}>${slackPickerText('确认选择','Confirm selection')}${picks.length?` (${picks.length})`:''}</button><button class="btn ghost" onclick="closeDw()">${slackPickerText('取消','Cancel')}</button><span class="manual-agent-selection" role="status">${esc(selection)}</span></div>`;
+}
+function selectManualPrestartSource(source){
+ if(S.prestartAgentSource===source)return;
+ S.prestartAgentSource=source;
+ S.prestartAgentPick=[];
+ manualPrestartDrawer();
+ $(`manual-prestart-source-${source}`)?.focus();
 }
 function openManualPrestart(id){
  const t=T.find(x=>x.id===id);if(!canAdjustPrestartPlan(t))return toast('计划已开始执行，不能更换 Agent');
- S.prestartDraft=null;S.prestartReject=null;S.prestartManualTid=null;S.prestartAgentTid=id;S.prestartAgentPick=t.generalAgentDemo||t.permissionBlocked?[]:[...(t.agents?.length?t.agents:[t.ag])];
+ S.prestartDraft=null;S.prestartReject=null;S.prestartManualTid=null;S.prestartAgentTid=id;S.prestartAgentPick=t.slackTaskAgent?[t.slackTaskAgent.id]:t.generalAgentDemo||t.permissionBlocked?[]:[...(t.agents?.length?t.agents:[t.ag])];
+ S.prestartAgentSource=t.slackTaskAgent?'slack':'xdigate';
  manualPrestartDrawer();$('dw').classList.add('on');$('scrim').classList.add('on');
 }
 function selectManualPrestartAgent(id){
- const t=T.find(x=>x.id===S.prestartAgentTid);if(!manualPrestartAgents(t).some(a=>a.id===id))return;
+ const t=T.find(x=>x.id===S.prestartAgentTid),internal=manualPrestartAgents(t);
+ const isSlack=availableSlackTaskAgents(t).some(agent=>agent.id===id);
+ if(!isSlack&&!internal.some(agent=>agent.id===id))return;
  const scrollTop=$('dw')?.querySelector('.dw-b')?.scrollTop||0;
- const picks=Array.isArray(S.prestartAgentPick)?[...S.prestartAgentPick]:[],i=picks.indexOf(id);
- if(i>=0)picks.splice(i,1);else picks.push(id);
- S.prestartAgentPick=picks;manualPrestartDrawer();
+ const picks=S.prestartAgentPick||[];
+ if(isSlack)S.prestartAgentPick=picks.includes(id)?[]:[id];
+ else{
+  const internalPicks=picks.filter(pick=>internal.some(agent=>agent.id===pick));
+  S.prestartAgentPick=internalPicks.includes(id)?internalPicks.filter(pick=>pick!==id):[...internalPicks,id];
+ }
+ manualPrestartDrawer();
  const body=$('dw')?.querySelector('.dw-b');if(body)body.scrollTop=scrollTop;
 }
 function manualPrestartPlan(agents,t){
@@ -71,7 +100,10 @@ function manualPrestartPlan(agents,t){
 }
 function confirmManualPrestartAgent(){
  const t=T.find(x=>x.id===S.prestartAgentTid),available=manualPrestartAgents(t),ids=Array.isArray(S.prestartAgentPick)?S.prestartAgentPick:[],agents=ids.map(id=>available.find(a=>a.id===id)).filter(Boolean);if(!t||!canAdjustPrestartPlan(t))return toast('当前计划已不能更换 Agent');
+ const slack=availableSlackTaskAgents(t).find(agent=>ids.length===1&&ids[0]===agent.id);
+ if(slack){t.slackTaskAgent=slack;closeDw();render();toast(slackTaskAgentSelection(slack));return;}
  if(!agents.length)return toast('请至少选择 1 个 Agent');
+ delete t.slackTaskAgent;
  const base=manualPrestartPlan(agents,t),dual=ids.length===2&&ids[0]==='pdp'&&ids[1]==='insp';
  t.ag=ids[0];t.agents=[...ids];t.agentLabels=Object.fromEntries(ids.map(id=>[id,agentLabel(id)]));t.agentStates=Object.fromEntries(ids.map((id,i)=>[id,i===0?'待确认':dual&&id==='insp'?'等待详情页批准':'等待前序 Agent']));t.demoDualAgents=dual;if(t.generalAgentDemo)t.generalAgentDemo=false;if(t.permissionBlocked){t.permissionBlocked=false;t.permissionRequest=null;t.prestartDemo=true;}t.dom=agents[0].dom||t.dom;t.lv=agents[0].maturity||LV[agents[0].lv].k;t.plan={...t.plan,...base,v:(t.plan.v||1)+1,status:'pending',startedAt:null};t.up='刚刚';
  closeDw();renderNav();render();toast('已选择 '+agents.length+' 个 Agent · 请确认执行顺序与计划');
@@ -110,6 +142,7 @@ function savePrestartPlan(id){
   t.plan.v=(t.plan.v||1)+1;t.plan.adj=note;t.plan.tx='由通用 Agent 通过多轮对话完成本次文案，并按补充要求执行：'+note+'。提交前检查平台合规风险，不自动发布。';t.up='刚刚';S.prestartDraft=null;renderNav();render();toast('通用 Agent 计划已调整 · 等待确认开始');return;
  }
  const agent=prestartAgents().find(a=>a.id==='plan');if(!agent){toast('活动策划 Agent 暂不可用，请稍后再试');return;}
+ delete t.slackTaskAgent;
  if(t.ag==='plan'){S.prestartDraft=null;render();toast('当前已是活动策划 Agent，等待确认开始');return;}
  t.ag=agent.id;t.agents=[agent.id];t.agentLabels={[agent.id]:agentLabel(agent.id)};t.agentStates={[agent.id]:'待确认'};t.demoDualAgents=false;t.dom=agent.dom;t.lv=agent.maturity||LV[agent.lv].k;
  t.plan={...t.plan,...prestartPlanPreset(agent.id),v:(t.plan.v||1)+1,status:'pending',startedAt:null};
@@ -121,6 +154,12 @@ function startPrestartPlan(id){
  if(S.prestartDraft?.tid===id){toast('请先保存或取消正在调整的计划');return;}
  if(S.prestartManualTid===id){toast('请先保存或取消手动调整');return;}
  if(S.prestartReject?.tid===id){toast('请先确定或取消不通过原因');return;}
+ if(t.slackTaskAgent){
+  const slack=availableSlackTaskAgents(t).find(agent=>agent.id===t.slackTaskAgent.id);
+  if(!slack){toast(slackPickerText('该 Slack Agent 暂不可用，请重新选择','This Slack Agent is unavailable. Choose another agent.'));return;}
+  startSlackTaskOutput(t,slack);
+  renderNav();render();toast(slackPickerText('已创建待填写产出','Output draft created'));return;
+ }
  const assignedAgents=t.agents?.length?t.agents:[t.ag];
  if(t.generalAgentDemo){
   t.plan.confirmed={ag:t.ag,agents:[...assignedAgents],tx:t.plan.tx,expected:t.plan.expected,steps:t.plan.steps.map(s=>({l:s.l,m:s.m}))};

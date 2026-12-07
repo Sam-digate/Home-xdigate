@@ -16,6 +16,37 @@
 .dw-b{flex:1;overflow-y:auto;padding:var(--sp-4)}
 .dw-f{flex:0 0 auto;border-top:1px solid var(--border);padding:var(--sp-3) 18px;background:var(--surface-tint);display:flex;align-items:center;gap:var(--sp-2)}
 .manual-agent-list{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-3) 16px 24px}
+.manual-agent-group-label{margin:var(--sp-1) 0;color:var(--t2);font-size:var(--fs-sm);font-weight:600}
+.manual-agent-source{flex:0 0 auto;padding:var(--sp-3) 32px 0}
+.manual-agent-source-options{max-width:100%;flex-wrap:wrap;background:var(--hairline)}
+.manual-agent-source-options label{position:relative;display:flex;align-items:center;gap:var(--sp-2);min-height:28px;padding:var(--sp-1) var(--sp-3);border-radius:6px;color:var(--t2);font-size:var(--fs-sm);cursor:pointer;white-space:nowrap}
+.manual-agent-source-options label:hover{color:var(--t1)}
+.manual-agent-source-options input{position:absolute;width:1px;height:1px;margin:0;clip-path:inset(50%)}
+.manual-agent-source-options label:has(input:checked){background:var(--surface);color:var(--primary);font-weight:600;box-shadow:var(--sh-sm)}
+.manual-agent-source-options label:has(input:focus-visible){outline:2px solid var(--primary);outline-offset:2px}
+.manual-agent-source-check{width:5px;height:9px;margin-inline:2px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg);visibility:hidden}
+.manual-agent-source-options input:checked~.manual-agent-source-check{visibility:visible}
+@media(max-width:480px){.manual-agent-source{padding-inline:var(--sp-4)}}
+.manual-agent-footer{flex-wrap:wrap}
+.manual-agent-selection{margin-inline-start:auto;color:var(--t2);font-size:var(--fs-xs)}
+.manual-assignment-actions{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+.manual-slack-select{position:relative}
+.manual-slack-select summary{display:flex;align-items:center;gap:var(--sp-2);min-height:36px;padding:var(--sp-2) var(--sp-3);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--t1);font-size:var(--fs-sm);cursor:pointer;list-style:none}
+.manual-slack-select summary::-webkit-details-marker{display:none}
+.manual-slack-select summary svg,.manual-slack-select summary>i{margin-inline-start:auto;color:var(--t3);flex:none}
+.manual-slack-select[open] summary{border-color:var(--primary-lt)}
+.manual-slack-select[open] summary svg{transform:rotate(180deg)}
+.manual-slack-select summary .manual-slack-avatar{width:22px;height:22px;flex-basis:22px}
+.manual-slack-menu{position:absolute;z-index:20;inset:calc(100% + 4px) 0 auto;padding:var(--sp-2);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);box-shadow:var(--sh-md)}
+.manual-slack-menu input[type=search]{width:100%;min-height:34px;padding:var(--sp-1) var(--sp-2);border:1px solid var(--border);border-radius:var(--r-sm);background:var(--surface);color:var(--t1);font:inherit;font-size:var(--fs-sm)}
+.manual-slack-options{max-height:min(260px,42vh);overflow:auto;overscroll-behavior:contain;margin-top:var(--sp-1)}
+.manual-slack-options .manual-agent-row{padding:var(--sp-2);border-color:transparent;border-radius:var(--r-sm);box-shadow:none}
+.manual-slack-empty{padding:var(--sp-2);color:var(--t3);font-size:var(--fs-sm)}
+.manual-slack-avatar{position:relative;display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;overflow:hidden;border-radius:50%;background:var(--primary-tint);color:var(--primary-h);font-size:var(--fs-md);font-weight:700}
+.manual-slack-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.prestart-plan .manual-slack-avatar{width:24px;height:24px;flex-basis:24px}
+.thread-agent-mini .manual-slack-avatar{width:20px;height:20px;flex-basis:20px}
+span.thread-agent-mini:hover{background:none;color:var(--t1);cursor:default}
 .manual-agent-row{display:flex;align-items:flex-start;gap:var(--sp-3);width:100%;padding:var(--sp-3);border:1px solid var(--border);border-radius:11px;background:#fff;text-align:left;transition:border-color .16s ease,background .16s ease,box-shadow .16s ease}
 .manual-agent-row:hover{border-color:var(--primary-lt);background:#FCFAFF}
 .manual-agent-row.on{border-color:var(--primary);background:var(--primary-bg);box-shadow:0 0 0 1px rgba(124,58,237,.06)}

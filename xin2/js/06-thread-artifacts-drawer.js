@@ -4,7 +4,12 @@ const MANUAL_PEOPLE=['br','so','du'];
 function manualPeopleLabel(ids){return (ids||[]).map(id=>U[id]?.n||id).join('、');}
 function manualTaskPeople(t){return t?.manualAssignees?.length?t.manualAssignees:(t?.manualAssignee?[t.manualAssignee]:[]);}
 function manualArtifactPeople(m){return m?.assignees?.length?m.assignees:(m?.assignee?[m.assignee]:[]);}
-function manualRecordWho(m){return manualPeopleLabel(manualArtifactPeople(m))||'人工处理人';}
+function manualRecordWho(m){return m.slackAgent?.name||manualPeopleLabel(manualArtifactPeople(m))||'人工处理人';}
+function manualOutputAvatar(m){
+ if(m.slackAgent)return slackTaskAgentAvatar(m.slackAgent);
+ const user=U[manualArtifactPeople(m)[0]];
+ return user?`<span class="avs" style="background:${user.c}">${user.s}</span>`:'';
+}
 function openGeneralAgentDrawer(id){
  const t=T.find(item=>item.id===id);if(!t)return;if(!t.generalAgentConfirmed){go('thread',id);return;}const artifact=t.arts?.find(a=>a.mode==='general-session');if(!artifact)return;openDw(artifact.id);S.pc=true;drawDw();scrollDrawerToBottom();
 }
@@ -47,37 +52,88 @@ function toggleThreadManualPerson(id,checked){
  const set=new Set(list);if(checked)set.add(id);else set.delete(id);
  S.manualPeople=[...set];S.manualPerson=S.manualPeople[0]||'';
  const summary=document.querySelector('[data-thread-manual-summary]');
- if(summary)summary.textContent=(manualPeopleLabel(S.manualPeople)||'请选择人员')+' ▾';
+ if(summary)summary.textContent=(manualPeopleLabel(S.manualPeople)||slackPickerText('请选择人员','Select people'))+' ▾';
+}
+function openThreadAssignment(taskId, source){
+ const task=T.find(item=>item.id===taskId);
+ if(!task?.manualPending||source==='slack'&&!availableSlackTaskAgents(task).length)return;
+ S.manualAssignment={taskId,source,slackId:source==='slack'?task.slackTaskAgent?.id:null};
+ S.manualDescOpen=false;S.manualPeople=null;
+ render();
+}
+function closeThreadAssignment(){
+ S.manualAssignment=null;S.manualPeople=null;
+ render();
+}
+function selectThreadSlackAgent(taskId, agentId){
+ const task=T.find(item=>item.id===taskId),assignment=S.manualAssignment;
+ if(assignment?.taskId!==taskId||assignment.source!=='slack'||!task?.manualPending||!availableSlackTaskAgents(task).some(agent=>agent.id===agentId))return;
+ assignment.slackId=assignment.slackId===agentId?null:agentId;
+ render();
+ document.querySelector('[data-thread-slack-select] summary')?.focus();
+}
+function filterThreadSlackAgents(input){
+ const picker=input.closest('[data-thread-slack-select]');
+ const query=input.value.trim().normalize('NFKC').toLocaleLowerCase();
+ let found=false;
+ for(const option of picker.querySelectorAll('[data-thread-slack-agent]')){
+  option.hidden=!option.textContent.normalize('NFKC').toLocaleLowerCase().includes(query);
+  if(!option.hidden)found=true;
+ }
+ picker.querySelector('[data-thread-slack-empty]').hidden=found;
 }
 function manualAssignmentNode(t){
- const open=!!S.manualAssignOpen,edit=!!S.manualDescOpen,person=S.manualPerson||'br',selected=Array.isArray(S.manualPeople)?S.manualPeople:[person],draft=S.manualDescDraft??(t.intent?.tx||'');
- return `<div class="node wait"><div class="nlab">执行方式 · ASSIGN</div><div class="bub">
+ const assignment=S.manualAssignment?.taskId===t.id?S.manualAssignment:null;
+ const edit=!!S.manualDescOpen,person=S.manualPerson||'br',selected=Array.isArray(S.manualPeople)?S.manualPeople:[person],draft=S.manualDescDraft??(t.intent?.tx||'');
+ const slackAgents=availableSlackTaskAgents(t),isSlack=assignment?.source==='slack';
+ const slack=slackAgents.find(agent=>agent.id===assignment?.slackId);
+ return `<div class="node wait"><div class="nlab">${slackPickerText('执行方式 · ASSIGN','Assignment')}</div><div class="bub">
   <div class="manual-fallback" style="margin:0">
-   <div class="manual-fallback-h">暂未找到适合执行此任务的 Agent</div>
-   ${open?`<div class="manual-fields" style="margin-top:var(--sp-3);grid-template-columns:1fr">
-    <div class="fld"><label>指定人员 <span class="ct">可多选 · 共同处理，一份交付</span></label>
+   <div class="manual-fallback-h">${slackPickerText('暂未匹配到合适的 Agent','No suitable Agent was matched')}</div>
+   ${t.slackTaskAgent?`<span class="chip dom">${esc(slackTaskAgentSelection(t.slackTaskAgent))}</span>`:''}
+   ${assignment?`<div class="manual-fields" style="margin-top:var(--sp-3);grid-template-columns:1fr">
+    ${isSlack?`<div class="fld">
+     <label id="thread-slack-select-label">Slack Agent</label>
+     <details class="manual-slack-select" data-thread-slack-select ontoggle="if(this.open)this.querySelector('input').focus()" onkeydown="if(event.key==='Escape'&&this.open&&!event.isComposing){event.preventDefault();event.stopPropagation();this.open=false;this.querySelector('summary').focus()}">
+      <summary aria-describedby="thread-slack-select-label">
+       ${slack?`${slackTaskAgentAvatar(slack)}<span>${esc(slack.name)}</span>`:`<span>${slackPickerText('请选择 Slack Agent','Select a Slack Agent')}</span>`}
+       <i data-lucide="chevron-down" aria-hidden="true"></i>
+      </summary>
+      <div class="manual-slack-menu">
+       <input type="search" autocomplete="off" placeholder="${slackPickerText('搜索姓名或简介','Search name or description')}" aria-label="${slackPickerText('搜索 Slack Agent','Search Slack Agents')}" oninput="filterThreadSlackAgents(this)">
+       <div class="manual-slack-options">${slackAgents.map(agent=>`<div data-thread-slack-agent="${agent.id}">${slackTaskAgentOption(agent,slack?.id===agent.id,`selectThreadSlackAgent('${t.id}','${agent.id}')`)}</div>`).join('')}
+        <div class="manual-slack-empty" data-thread-slack-empty role="status" ${slackAgents.length?'hidden':''}>${slackPickerText('没有找到匹配的 Slack Agent','No matching Slack Agents')}</div>
+       </div>
+      </div>
+     </details>
+    </div>`:
+    `<div class="fld"><label>${slackPickerText('人员','People')} <span class="ct">${slackPickerText('可多选 · 共同处理，一份交付','Select multiple people for a shared delivery')}</span></label>
      <details data-thread-manual-select style="position:relative">
-      <summary data-thread-manual-summary style="list-style:none;cursor:pointer;border:1px solid var(--border);border-radius:var(--r-sm);background:#fff;padding:9px 12px;font-size:var(--fs-sm);color:var(--t1)">${esc(manualPeopleLabel(selected)||'请选择人员')} ▾</summary>
+      <summary data-thread-manual-summary style="list-style:none;cursor:pointer;border:1px solid var(--border);border-radius:var(--r-sm);background:#fff;padding:9px 12px;font-size:var(--fs-sm);color:var(--t1)">${esc(manualPeopleLabel(selected)||slackPickerText('请选择人员','Select people'))} ▾</summary>
       <div style="position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--border);border-radius:var(--r-sm);box-shadow:var(--shadow);padding:var(--sp-2)">
        ${MANUAL_PEOPLE.map(id=>`<label style="display:flex;align-items:center;gap:8px;margin:0;padding:7px 8px;border-radius:8px;font-size:var(--fs-sm);font-weight:400;cursor:pointer"><input type="checkbox" data-thread-manual-person value="${id}" ${selected.includes(id)?'checked':''} onchange="toggleThreadManualPerson('${id}',this.checked)" style="width:14px;height:14px;min-width:14px;margin:0;padding:0;flex:0 0 14px"> <span>${U[id].n}</span></label>`).join('')}
       </div>
-     </details></div>
+     </details></div>`}
    </div>
-   <div style="display:flex;gap:var(--sp-2);margin-top:var(--sp-3)"><button class="btn sm" onclick="confirmManualAssignment('${t.id}')">确认人工接管</button><button class="btn ghost sm" onclick="S.manualAssignOpen=false;render()">收起</button></div>`
+   <div class="manual-assignment-actions"><button type="button" class="btn sm" onclick="confirmManualAssignment('${t.id}')" ${isSlack&&!slack?'disabled':''}>${isSlack?slackPickerText('确认选择','Confirm selection'):slackPickerText('确认人工接管','Confirm manual assignment')}</button><button type="button" class="btn ghost sm" onclick="closeThreadAssignment()">${slackPickerText('收起','Collapse')}</button></div>`
    :edit?`<div class="manual-desc-editor" style="margin-top:var(--sp-3)">
     <div class="fld" style="margin:0"><label>补充匹配信息</label><textarea id="thread-manual-desc" rows="3" placeholder="补充任务目标、交付物或领域，让系统重新匹配合适 Agent" oninput="S.manualDescDraft=this.value">${esc(draft)}</textarea></div>
     <div style="display:flex;gap:var(--sp-2);margin-top:var(--sp-3)"><button class="btn sm" onclick="confirmManualDescription('${t.id}')">确定</button><button class="btn ghost sm" onclick="cancelManualDescription()">取消</button></div>
    </div>`
-   :`<div style="display:flex;gap:var(--sp-2);margin-top:var(--sp-3)"><button class="btn sm" onclick="S.manualAssignOpen=true;S.manualDescOpen=false;render()">指定人员处理</button><button class="btn ghost sm" onclick="openManualDescription('${t.id}')">调整任务描述</button></div>`}
+   :`<div class="manual-assignment-actions">
+    <button type="button" class="btn sm" onclick="openThreadAssignment('${t.id}','people')">${slackPickerText('指定人员处理','Assign to people')}</button>
+    ${slackAgents.length?`<button type="button" class="btn ghost sm" onclick="openThreadAssignment('${t.id}','slack')">${slackPickerText('指定 Slack Agent 处理','Assign to a Slack Agent')}</button>`:''}
+    <button type="button" class="btn ghost sm" onclick="openManualDescription('${t.id}')">${slackPickerText('调整任务描述','Edit task description')}</button>
+   </div>`}
   </div></div></div>`;
 }
 document.addEventListener('click',e=>{
- const select=document.querySelector('[data-thread-manual-select][open]');
+ const select=document.querySelector('[data-thread-manual-select][open], [data-thread-slack-select][open]');
  if(select&&!select.contains(e.target))select.removeAttribute('open');
 });
 function openManualDescription(id){
  const t=T.find(x=>x.id===id);if(!t)return;
- S.manualDescOpen=true;S.manualAssignOpen=false;S.manualDescDraft=t.intent?.tx||'';render();
+ S.manualDescOpen=true;S.manualAssignment=null;S.manualDescDraft=t.intent?.tx||'';render();
  setTimeout(()=>$('thread-manual-desc')?.focus(),30);
 }
 function cancelManualDescription(){S.manualDescOpen=false;S.manualDescDraft=null;render();}
@@ -88,11 +144,20 @@ function confirmManualDescription(id){
  S.manualDescOpen=false;S.manualDescDraft=null;render();toast('已根据补充信息重新匹配 Agent');
 }
 function confirmManualAssignment(id){
- const t=T.find(x=>x.id===id);if(!t)return;const people=Array.from(document.querySelectorAll('[data-thread-manual-person]:checked')).map(x=>x.value),deadline='',template='文件交付';
+ const t=T.find(x=>x.id===id),assignment=S.manualAssignment;
+ if(!t?.manualPending||assignment?.taskId!==id)return;
+ if(assignment.source==='slack'){
+  const slack=availableSlackTaskAgents(t).find(agent=>agent.id===assignment.slackId);
+  if(!slack)return;
+  startSlackTaskOutput(t,slack);renderNav();closeThreadAssignment();
+  toast(slackPickerText('已创建待填写产出','Output draft created'));return;
+ }
+ const people=Array.from(document.querySelectorAll('[data-thread-manual-person]:checked')).map(x=>x.value),deadline='',template='文件交付';
  if(!people.length){toast('请至少指定一位处理人');return;}
- applyManualAssignment(t,people,deadline,template);S.manualAssignOpen=false;S.manualPeople=null;render();toast(manualPeopleLabel(people)+' 已共同接管这条任务');
+ applyManualAssignment(t,people,deadline,template);closeThreadAssignment();toast(manualPeopleLabel(people)+' 已共同接管这条任务');
 }
 function applyManualAssignment(t,people,deadline,template){
+ delete t.slackTaskAgent;
  const assignees=Array.isArray(people)?people:[people],personName=manualPeopleLabel(assignees),aid='manual-'+Date.now();
  t.manualPending=false;t.manualAssignees=assignees;t.manualAssignee=assignees[0];t.manualTemplate=template;t.own=assignees[0];t.st='review';t.up='刚刚';t.outputCount=1;t.t=t.t.replace('待指定人员',personName);
  t.plan={v:1,tx:`未匹配到适合的 Agent，已由 ${personName} 共同接管，并按「${template}」模板提交一份交付。`,steps:[
@@ -102,10 +167,33 @@ function applyManualAssignment(t,people,deadline,template){
  t.arts=[{id:aid,manualOutput:true,mode:'manual',ty:'人工提交',ttl:t.t+' · 交付产出',by:'orch',v:1,st:'review',pv:'doc',g:['#FDBA74','#F97316'],
   ex:`${personName} 已共同接管任务，正在通过默认模板补充一份人工产出。`,vals:[],manual:{assignee:assignees[0],assignees,template,deadline,summary:'已完成任务要求的资料整理，并按模板补充提交说明。',files:[],notes:'关键处理过程已记录；如需修改，可在评论中说明。',unfinished:'无',submitted:false,reviewed:false,reviewDecision:'',reviewScore:null,reviewFeedback:'',records:[{who:personName,at:'刚刚',tx:'共同接收任务并确认交付要求'}]},sub:[]}];
 }
+function startSlackTaskOutput(t,agent){
+ const title=slackPickerText('Slack Agent 提交','Slack Agent output');
+ if(t.plan){
+  t.plan.startedAt=new Date().toISOString();
+  t.plan.status='running';
+ }
+ if(t.manualPending)t.t=t.t.replace(/ · 待指定人员$/,'');
+ t.slackTaskAgent=agent;t.manualPending=false;
+ t.permissionBlocked=false;t.permissionRequest=null;t.generalAgentDemo=false;
+ t.executionCancelled=false;t.restoredPending=false;t.st='run';t.up='刚刚';
+ (t.arts=t.arts||[]).push({
+  id:`slack-output-${t.id}`,manualOutput:true,mode:'manual',ty:title,ttl:`${t.t} · ${agent.name} · ${slackPickerText('交付产出','Deliverable')}`,
+  by:'orch',v:1,st:'run',pv:'doc',g:['#C4B5FD','#7C3AED'],vals:[],sub:[],
+  ex:slackPickerText('填写结果摘要或上传文件后，可提交审核。','Add a summary or files before submitting for review.'),
+  manual:{slackAgent:agent,template:slackPickerText('文件交付','File delivery'),summary:'',files:[],records:[],submitted:false,reviewed:false}
+ });
+ t.outputCount=t.arts.filter(artifact=>!artifact.deferred).length;
+}
+function slackAssignmentNode(agent){
+ return `<div class="node ok"><div class="nlab">${slackPickerText('执行方式 · ASSIGN','Assignment')}</div>
+  <div class="bub"><b>${esc(slackPickerText(`已指定 ${agent.name} 处理`,`Assigned to ${agent.name}`))}</b> <span class="chip dom">Slack Agent</span></div>
+ </div>`;
+}
 function manualReviewForm(a){
- const m=a.manual,people=manualArtifactPeople(m),u=U[people[0]],names=manualPeopleLabel(people);
+ const m=a.manual,names=manualRecordWho(m);
  return `<div class="bub manual-review">
-  <div class="who"><span class="avs" style="background:${u.c}">${u.s}</span><span class="nm">${esc(names)} 已提交</span><span class="chip" style="background:var(--orange-bg);color:var(--orange-fg);border:1px solid #FED7AA">待主管审核</span><span class="tm">刚刚</span></div>
+  <div class="who">${manualOutputAvatar(m)}<span class="nm">${esc(names)} 已提交</span><span class="chip" style="background:var(--orange-bg);color:var(--orange-fg);border:1px solid #FED7AA">待主管审核</span><span class="tm">刚刚</span></div>
   <div class="manual-review-intro">处理人已标记任务完成。请审核本次交付，通过后任务才会正式完成；退回后由处理人继续修改。</div>
   <div class="manual-review-section"><div class="manual-review-label">1 · 决策</div><div class="manual-review-options">
    <button class="manual-review-choice ${m.reviewDecision==='pass'?'on':''}" onclick="setManualReviewDecision('${a.id}','pass')">通过</button>
@@ -125,7 +213,7 @@ function manualReviewRecord(a){
  return `<div class="bub manual-review-result ${passed?'pass':'return'}">
   <div class="manual-review-result-head">
    <span class="manual-review-result-icon">${passed?'✓':'↩'}</span>
-   <div><div class="manual-review-result-title">主管审核${esc(d.reviewResult)}</div><div class="manual-review-result-sub">${passed?'人工交付已确认，任务正式完成':'已退回 '+esc(manualPeopleLabel(manualArtifactPeople(m)))+' 修改，完成后可再次提交'} · ${esc(d.reviewAt||'刚刚')}</div></div>
+   <div><div class="manual-review-result-title">主管审核${esc(d.reviewResult)}</div><div class="manual-review-result-sub">${passed?'交付已确认，任务正式完成':'已退回 '+esc(manualRecordWho(m))+' 修改，完成后可再次提交'} · ${esc(d.reviewAt||'刚刚')}</div></div>
    <div class="manual-review-result-meta">${d.reviewScore?`<span class="manual-review-rating">评分 ${d.reviewScore} / 5</span>`:''}</div>
   </div>
   ${d.reviewFeedback?`<div class="manual-review-feedback">${esc(d.reviewFeedback)}</div>`:''}
@@ -133,6 +221,7 @@ function manualReviewRecord(a){
 }
 function manualReviewHistory(a){return (a.manual?.reviewHistory||[]).map(h=>manualReviewRecord(a,h)).join('');}
 function permissionBlockedPlanNode(t){
+ if(t.slackTaskAgent)return prestartPlanNode(t);
  const requested=t.permissionRequest==='pending',agent=AG[t.ag]||{n:'Agent',c:'#7C3AED',s:'A'},draft=S.prestartDraft?.tid===t.id?S.prestartDraft:null,rejecting=S.prestartReject?.tid===t.id,rejected=t.plan?.status==='rejected';
  return `<div class="node wait"><div class="nlab">计划 · PLAN</div>
   <div class="bub permission-plan-blocked">
@@ -251,14 +340,14 @@ function vThread(){
  const manualReviewArt=t.arts?.find(x=>x.manualOutput&&x.manual?.submitted&&!x.manual?.reviewed);
  const manualAuditArt=t.arts?.find(x=>x.manualOutput&&x.manual?.reviewResult);
  const intentAuthor=U[t.intent?.who]||null;
- const m1Art=t.arts?.find(x=>x.m1);
+ const m1Art=t.slackTaskAgent?null:t.arts?.find(x=>x.m1);
  const hasM1Delivery=!!m1Art;
  const keywordIntake=t.id==='t-seo-flow-demo'?t.arts?.find(art=>art.mode==='seo-intake'&&!art.deferred):null;
  const seoDirections=keywordIntake?t.arts.find(art=>art.seoFlow&&!art.deferred):null;
  const visibleArtifacts=(t.arts||[]).filter(art=>art!==keywordIntake&&art!==seoDirections&&!art.deferred
   &&!(t.id==='t1'&&art.id==='a2')
   &&!(art.mode==='pptfile'&&t.arts.some(item=>!item.deferred&&item.mode==='pptoutline')));
- const hideM1Delivery=(hasM1Delivery&&m1Art.m1?.stage==='owner'&&!(m1Art.m1.reviewHistory||[]).length)||(t.demoDualAgents&&t.agentStates?.insp==='运行中');
+ const hideM1Delivery=(hasM1Delivery&&m1Art.m1?.stage==='owner'&&!(m1Art.m1.reviewHistory||[]).length)||(!t.slackTaskAgent&&t.demoDualAgents&&t.agentStates?.insp==='运行中');
  if(!t.arts&&!t.ask&&!t.standing&&!t.manualPending)return `<div class="wrap thread-wrap"><div class="th-hd"><div class="crumb"><button onclick="go('work')">工作</button> › ${t.camp||'日常'}</div>
   ${taskMenuHTML(t,true)}<h2>${esc(t.t)}</h2>
   <div class="th-meta" style="margin-top:var(--sp-3)"><span class="st ${t.st}">${STN[t.st]}</span>
@@ -283,8 +372,8 @@ function vThread(){
       ${t.pin?'<span class="chip" style="background:var(--orange-bg);color:var(--orange-fg);border:1px solid #FFEDD5">置顶</span>':''}
     </div>
     <div class="th-stats">
-      <div class="ts"><div class="l">${t.manualPending||t.manualAssignee?'执行人':threadAgents.length>1?'Agent':'主 Agent'}</div><div class="v thread-agent-list">
-        ${t.manualPending?`<span style="color:var(--t3);font-weight:500">待指定</span>`:t.manualAssignee?`<span class="avs" style="width:20px;height:20px;background:${U[manualTaskPeople(t)[0]].c}">${U[manualTaskPeople(t)[0]].s}</span>${manualPeopleLabel(manualTaskPeople(t))}`:threadAgents.map(id=>{const label=t.agentLabels?.[id]||agentLabel(id);return `<button class="thread-agent-mini" onclick="openTrace('${id}','${t.id}')" title="查看${esc(label)}运行状态">${AV(id,20)}<span class="odot ${ONLINE[id]?'on':'off'}"></span><span>${esc(label)}</span></button>`;}).join('')}</div></div>
+      <div class="ts"><div class="l">${t.slackTaskAgent?'Slack Agent':t.manualPending||t.manualAssignee?'执行人':threadAgents.length>1?'Agent':'主 Agent'}</div><div class="v thread-agent-list">
+        ${t.slackTaskAgent?`<span class="thread-agent-mini">${slackTaskAgentAvatar(t.slackTaskAgent)}<span>${esc(t.slackTaskAgent.name)}</span></span>`:t.manualPending?`<span style="color:var(--t3);font-weight:500">待指定</span>`:t.manualAssignee?`<span class="avs" style="width:20px;height:20px;background:${U[manualTaskPeople(t)[0]].c}">${U[manualTaskPeople(t)[0]].s}</span>${manualPeopleLabel(manualTaskPeople(t))}`:threadAgents.map(id=>{const label=t.agentLabels?.[id]||agentLabel(id);return `<button class="thread-agent-mini" onclick="openTrace('${id}','${t.id}')" title="查看${esc(label)}运行状态">${AV(id,20)}<span class="odot ${ONLINE[id]?'on':'off'}"></span><span>${esc(label)}</span></button>`;}).join('')}</div></div>
       <div class="ts"><div class="l">产出</div><div class="v num">${t.outputCount??(t.arts?t.arts.length:'—')}</div></div>
       <div class="ts"><div class="l">更新</div><div class="v" style="font-size:var(--fs-md)">${t.up}</div></div>
     </div>
@@ -300,7 +389,7 @@ function vThread(){
         <div style="font-size:var(--fs-sm);color:var(--t2)">${t.standing==='ana'
           ?'这是<b>常驻分析线程</b>——所有数据问题都问在这一条里，不会每问一次开一条。结论按时间往下排，旧的进历史。<br>如果一个结论要真的动手做，用产出上的<b>建单去做</b>另开一条——<b>问不是做</b>。'
           :'这是一条<b>常驻线程</b>——例行每次触发都跑在这里，不会每天新开一条。只有产出需要你处理时才会浮到「今日」。'}</div></div></div>`:''}
-    ${t.permissionBlocked?permissionBlockedPlanNode(t):t.manualPending?manualAssignmentNode(t):t.prestartDemo?prestartPlanNode(t):`<div class="node ok"><div class="nlab">${t.standing?'本次 · 计划':'计划 · PLAN'}</div>
+    ${t.permissionBlocked?permissionBlockedPlanNode(t):t.manualPending?manualAssignmentNode(t):t.prestartDemo?prestartPlanNode(t):t.slackTaskAgent?slackAssignmentNode(t.slackTaskAgent):`<div class="node ok"><div class="nlab">${t.standing?'本次 · 计划':'计划 · PLAN'}</div>
       <div class="bub"><div class="who${t.manualAssignee?'':' agent-run-hit'}" ${t.manualAssignee?'':`role="button" tabindex="0" onclick="openTrace('${t.ag}','${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTrace('${t.ag}','${t.id}')}" title="查看运行状态"`}>${t.manualAssignee?`<span class="avs" style="background:${U[manualTaskPeople(t)[0]].c}">${U[manualTaskPeople(t)[0]].s}</span><span class="nm">${manualPeopleLabel(manualTaskPeople(t))}</span><span class="chip mut">人工执行</span>`:`<span class="avs" style="background:${a.c}">${a.s}</span><span class="nm">${a.n}</span>`}
           ${t.hidePlanVersion?'':`<span class="chip mut">计划 v${t.plan.v||1}</span>`}<span class="tm">${t.plan.v>1?'已调整':'已批准'}</span></div>
         <div style="margin-bottom:var(--sp-3);color:var(--t2)">${esc(t.plan.tx)}</div>
@@ -315,7 +404,7 @@ function vThread(){
     ${keywordIntake?seoIntakeClarification(keywordIntake):''}
     ${seoDirections?seoDirectionClarification(seoDirections):''}
 
-    ${!t.demoDouyinRecommendation&&t.ask&&!t.answered&&(!t.prestartDemo||t.plan.status!=='pending')?`<div class="node wait" id="clarify-${t.id}"><div class="nlab">需要你补充 · CLARIFY</div>
+    ${!t.slackTaskAgent&&!t.demoDouyinRecommendation&&t.ask&&!t.answered&&(!t.prestartDemo||t.plan.status!=='pending')?`<div class="node wait" id="clarify-${t.id}"><div class="nlab">需要你补充 · CLARIFY</div>
       <div class="bub"><div class="who agent-run-hit" role="button" tabindex="0" onclick="openTrace('${t.ag}','${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTrace('${t.ag}','${t.id}')}" title="查看运行状态"><span class="avs" style="background:${a.c}">${a.s}</span><span class="nm">${esc(t.ask.agentLabel||a.n)}</span>
         <span class="chip mut">${t.ask.ppt?'PPT 生成设置':t.ask.channels?'目标渠道':t.ask.qs.length+' 个问题'}</span><span class="tm">8分钟前</span></div>
         <div style="margin-bottom:var(--sp-3);color:var(--t2)">${esc(t.ask.tx)}</div>
@@ -325,10 +414,10 @@ function vThread(){
           <button class="btn" onclick="sendAns()">${t.ask.ppt?'提交并继续':'补齐并继续'}</button>
           ${t.ask.channels||t.ask.ppt?'':`<span style="font-size:var(--fs-xs);color:var(--t3)">${Object.keys(S.ans||{}).length}/${t.ask.qs.length} 已选 · 也可以直接在下面留言说明</span>`}</div>
       </div></div>`:''}
-    ${t.answered?threadAnsweredNode(t.answered.map((answer,i)=>`<div style="font-size:var(--fs-sm);padding:var(--sp-1) 0;color:var(--t2)">${t.ask.ppt||t.ask.channels?'':`${t.ask.qs[i].q} → `}<b style="color:var(--t1)">${esc(answer)}</b></div>`).join('')):''}
+    ${!t.slackTaskAgent&&t.answered?threadAnsweredNode(t.answered.map((answer,i)=>`<div style="font-size:var(--fs-sm);padding:var(--sp-1) 0;color:var(--t2)">${t.ask.ppt||t.ask.channels?'':`${t.ask.qs[i].q} → `}<b style="color:var(--t1)">${esc(answer)}</b></div>`).join('')):''}
     ${executionTerminalNode(t)}
-    ${answeredRunningNode(t,a)}
-    ${t.live?`<div class="node act"><div class="nlab">执行 · RUNNING</div>
+    ${t.slackTaskAgent?'':answeredRunningNode(t,a)}
+    ${!t.slackTaskAgent&&t.live?`<div class="node act"><div class="nlab">执行 · RUNNING</div>
       <div class="live">
         <div class="live-h agent-run-hit" role="button" tabindex="0" onclick="openTrace('${t.ag}','${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTrace('${t.ag}','${t.id}')}" title="查看运行状态"><span class="spin"></span><span class="t">${t.live.t}</span><span class="e" id="el">${t.live.el}</span></div>
         <div class="live-t" id="lt">${t.live.sub[0]}</div>
@@ -777,14 +866,15 @@ function peek(a){
  if(a.listing)return listingPeek(a);
 
  if(a.manualOutput){
-  const m=a.manual,people=manualArtifactPeople(m),u=U[people[0]],names=manualPeopleLabel(people),files=manualFiles(m);
+  const m=a.manual,names=manualRecordWho(m),files=manualFiles(m),slackDraft=m.slackAgent&&!m.submitted&&!m.reviewed;
   return `<div class="pk" id="pk-${a.id}">
-   <div class="pk-h"><span class="ty">产出 · 人工提交</span><span class="chip" style="background:var(--orange-bg);color:var(--orange-fg);border:1px solid #FED7AA">${esc(m.template)}</span><span class="st ${a.st}">${STN[a.st]}</span><span class="by" style="margin-left:auto">由 ${esc(names)} 提交</span></div>
+   <div class="pk-h"><span class="ty">产出 · ${m.slackAgent?'Slack Agent':'人工提交'}</span><span class="chip" style="background:var(--orange-bg);color:var(--orange-fg);border:1px solid #FED7AA">${esc(m.template)}</span><span class="st ${slackDraft?'todo':a.st}">${slackDraft?slackPickerText('待填写','Draft'):STN[a.st]}</span><span class="by" style="margin-left:auto">${slackDraft?'执行 Agent':'由'} ${esc(names)}${slackDraft?'':' 提交'}</span></div>
    <div class="manual-artifact-summary" onclick="openDw('${a.id}')">
-    <div class="pk-t"><div class="tt">${esc(a.ttl)}</div><div class="ex">${esc(a.ex)}</div></div>
-    <div class="manual-artifact-owner"><span class="avs" style="background:${u.c}">${u.s}</span><b>${esc(names)}</b>${m.deadline?`<span>· 截止 ${esc(m.deadline.replace('T',' '))}</span>`:''}<span>· ${files.length} 个文件</span></div>
+    <div class="pk-t"><div class="tt">${esc(a.ttl)}</div><div class="ex">${esc(m.slackAgent&&m.summary?m.summary:a.ex)}</div></div>
+    <div class="manual-artifact-owner">${m.slackAgent?'':manualOutputAvatar(m)}${slackDraft?`<span>${esc(slackPickerText(`由 ${names} 填写产出`, `To be filled in by ${names}`))}</span>`:`<b>${esc(names)}</b>`}${m.deadline?`<span>· 截止 ${esc(m.deadline.replace('T',' '))}</span>`:''}<span>· ${files.length} 个文件</span></div>
    </div>
-   <div class="pk-a">${m.reviewed?`<span class="st done">已完成</span>`:m.submitted?`<span class="st review">待主管审核</span>`:`<button class="btn sm" onclick="completeManualTask('${a.id}')">标记为已完成</button>`}<button class="btn ghost sm" onclick="openDw('${a.id}')">查看产出</button><span class="v num">v${a.v} · 刚刚</span></div>
+   <div class="pk-a">${slackDraft?'':m.reviewed?`<span class="st done">已完成</span>`:m.submitted?`<span class="st review">待主管审核</span>`:`<button class="btn sm" onclick="completeManualTask('${a.id}')">标记为已完成</button>`}
+    <button type="button" class="btn ghost sm" onclick="openDw('${a.id}')">${slackPickerText('查看产出','View output')}</button><span class="v num">v${a.v} · 刚刚</span></div>
   </div>`;
  }
 
@@ -1079,13 +1169,28 @@ function toggleSeoComment(){
 }
 function openManualComments(id){openDw(id);S.pc=true;drawDw();scrollDrawerToBottom();}
 function toggleManualComment(){const opening=!S.pc;S.pc=opening;drawDw();if(opening)scrollDrawerToBottom();}
+function saveSlackOutputDraft(id){
+ const [,a]=findArt(id),m=a?.manual;
+ if(!m?.slackAgent||m.submitted||m.reviewed)return;
+ m.summary=m.summaryDraft??m.summary;
+ delete m.summaryDraft;
+ render();toast(slackPickerText('草稿已保存','Draft saved'));
+}
 function completeManualTask(id){
  const [t,a]=findArt(id);if(!t||!a||!a.manual)return;const m=a.manual;
+ if(m.slackAgent){
+  if(m.submitted||m.reviewed)return;
+  const summary=m.summaryDraft??m.summary;
+  if(!summary.trim()&&!manualFiles(m).length){toast(slackPickerText('请填写结果摘要或上传文件','Enter a result summary or upload a file'));$('manual-output-summary')?.focus();return;}
+  m.summary=summary;
+  delete m.summaryDraft;
+ }
  if(m.reviewResult==='退回'){
   (m.reviewHistory=m.reviewHistory||[]).push({reviewResult:m.reviewResult,reviewAt:m.reviewAt,reviewScore:m.reviewScore,reviewFeedback:m.reviewFeedback});
  }
  m.submitted=true;m.reviewed=false;m.reviewResult='';m.reviewAt='';m.reviewDecision='';m.reviewScore=null;m.reviewFeedback='';a.st='review';t.st='review';t.up='刚刚';
  render();if($('dw').classList.contains('on'))drawDw();toast('已提交主管审核');
+ return true;
 }
 function setManualReviewDecision(id,value){const [,a]=findArt(id);if(!a?.manual)return;a.manual.reviewDecision=value;render();}
 function setManualReviewScore(id,value){const [,a]=findArt(id);if(!a?.manual)return;a.manual.reviewScore=value;render();}
@@ -1101,7 +1206,7 @@ function submitManualReview(id){
  }else{
   if(!m.reviewFeedback){toast('退回时请填写评价');return;}
   const feedback=m.reviewFeedback;m.submitted=false;m.reviewed=false;m.reviewResult='退回';m.reviewAt='刚刚';m.reviewDecision='';
-  a.st='run';a.v=(a.v||1)+1;t.executionCancelled=false;t.restoredPending=false;t.st='run';t.up='刚刚';a.ex=`${manualPeopleLabel(manualArtifactPeople(m))} 正在根据主管审核意见修改人工产出。`;
+  a.st='run';a.v=(a.v||1)+1;t.executionCancelled=false;t.restoredPending=false;t.st='run';t.up='刚刚';a.ex=`${manualRecordWho(m)} 正在根据主管审核意见修改产出。`;
   (m.records=m.records||[]).push({who:'Nova',at:'刚刚',tx:'主管退回：'+feedback});
   toast('已退回处理人修改');
  }
@@ -1554,7 +1659,7 @@ else if(a.mode==='csa'){
       <button class="rvb ${S.pc?'on':''}" onclick="togglePlanDrawerComment()">评论
         ${subCount(plan)?`<span class="n">${subCount(plan)}</span>`:''} ${S.pc?'▴':'▾'}</button>`
      :a.mode==='plans'?''
-     :a.manualOutput?`${a.manual?.reviewed?`<span class="st done">已完成</span>`:a.manual?.submitted?`<span class="st review">待主管审核</span>`:`<button class="btn" onclick="completeManualTask('${a.id}');closeDw()">标记为已完成</button>`}
+     :a.manualOutput?`${a.manual?.reviewed?`<span class="st done">已完成</span>`:a.manual?.submitted?`<span class="st review">待主管审核</span>`:a.manual?.slackAgent?`<button class="btn" onclick="if(completeManualTask('${a.id}'))closeDw()">${slackPickerText('提交审核','Submit for review')}</button><button type="button" class="btn ghost" onclick="saveSlackOutputDraft('${a.id}')">${slackPickerText('保存','Save')}</button>`:`<button class="btn" onclick="completeManualTask('${a.id}');closeDw()">标记为已完成</button>`}
       <button class="rvb ${S.pc?'on':''}" onclick="toggleManualComment()">评论 ${subCount(a)?`<span class="n">${subCount(a)}</span>`:''} ${S.pc?'▴':'▾'}</button>`
      :a.mode==='report'?`${a.st==='review'?`<button class="btn" onclick="act('${a.id}','批准');closeDw()">批准</button>
       <button class="btn ghost" onclick="act('${a.id}','退回');closeDw()">退回并说明</button>`:''}
@@ -1730,10 +1835,10 @@ function openCSASendConfirm(id){
 function confirmCSASend(id){const [,a]=findArt(id),e=a&&activeCSAEmail(a);if(!e)return;e.sent=true;e.sentAt='刚刚';e.at='刚刚';a.csa.email=e;a.v++;closeMod();render();drawDw();toast('邮件已模拟发送');}
 
 function dManualOutput(a){
- const m=a.manual,names=manualPeopleLabel(manualArtifactPeople(m)),files=manualFiles(m);
+ const m=a.manual,names=manualRecordWho(m),files=manualFiles(m);
  return `<div class="manual-output-card">
-  <div class="note" style="margin:0;background:var(--orange-bg);border-color:#FED7AA;color:#9A4B0B">此产出由 <b>${esc(names)}</b> 共同提交，仍沿用当前任务的审批、评论和版本记录。</div>
-  <div class="manual-output-box"><h4>结果摘要</h4><textarea rows="4" onchange="setManualField('summary',this.value)">${esc(m.summary)}</textarea></div>
+  <div class="note" style="margin:0;background:var(--orange-bg);border-color:#FED7AA;color:#9A4B0B">${m.slackAgent?slackPickerText(`执行 Agent · ${esc(names)}`,`Assigned Agent · ${esc(names)}`):`此产出由 <b>${esc(names)}</b> 共同提交，仍沿用当前任务的审批、评论和版本记录。`}</div>
+  <div class="manual-output-box"><h4>结果摘要</h4><textarea id="manual-output-summary" rows="4" ${m.slackAgent?`placeholder="${slackPickerText('填写结果摘要','Enter a result summary')}" oninput="setManualField('summaryDraft',this.value)"`:`onchange="setManualField('summary',this.value)"`}>${esc(m.summaryDraft??m.summary)}</textarea></div>
   <div class="manual-output-box"><h4>文件</h4><div class="manual-upload"><button class="btn ghost sm" onclick="$('manual-file-input').click()">上传文件</button><input id="manual-file-input" type="file" multiple hidden onchange="manualFileSelected(this)">${files.length?`<div class="manual-files">${files.map((x,i)=>`<span class="file"><span>${esc(x)}</span><button type="button" onclick="removeManualFile(${i})" title="删除文件" aria-label="删除文件"><i data-lucide="trash-2"></i></button></span>`).join('')}</div>`:''}</div></div>
  </div>`;
 }
@@ -1742,7 +1847,7 @@ function dManualRecords(a){
  return `<div class="manual-output-box"><h4>处理记录</h4>${m.records.map(x=>`<div class="manual-record"><b>${esc(x.who)}</b><span style="float:right;color:var(--t3)">${esc(x.at)}</span><div style="margin-top:var(--sp-1)">${esc(x.tx)}</div></div>`).join('')}
   <div style="display:flex;gap:var(--sp-2);margin-top:var(--sp-3)"><input id="manual-record-input" style="flex:1" placeholder="补充一条处理记录"><button class="btn ghost sm" onclick="addManualRecord()">添加记录</button></div></div>`;
 }
-function setManualField(key,value){const [,a]=findArt(S.aid);if(!a?.manual)return;a.manual[key]=value;toast('人工产出已保存');}
+function setManualField(key,value){const [,a]=findArt(S.aid);if(!a?.manual)return;a.manual[key]=value;if(key!=='summaryDraft')toast('人工产出已保存');}
 function manualFileSelected(input){
  const picked=Array.from(input.files||[]);if(!picked.length)return;const [,a]=findArt(S.aid);if(!a?.manual)return;
  const names=picked.map(x=>x.name);a.manual.files=manualFiles(a.manual).filter(x=>x!=='尚未上传文件');names.forEach(name=>{if(!a.manual.files.includes(name))a.manual.files.push(name);});delete a.manual.file;

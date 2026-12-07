@@ -320,7 +320,7 @@ function createManualPendingThread(){
  const v=$('ni').value.trim(),meta=inferNewTaskMeta(v),c=meta.c,d=meta.d,id='n'+Date.now();
  T.unshift({attachments:taSnapshot(),cr:{s:'h',w:'du'},trig:'manual',id,t:v==='人工'?'人工处理任务':v.slice(0,26)+(v.length>26?'…':''),camp:c,dom:d,ag:'orch',own:'du',manualPending:true,st:'todo',up:'刚刚',day:0,lv:'M1',cost:'—',outputCount:0,
   intent:{who:'du',tx:v,at:'刚刚'},arts:[],cmts:[]});
- S.newAgent=null;S.manualAssignOpen=false;S.manualTemplate='文件交付';S.manualPerson='br';S.manualDeadline='2026-08-28T18:00';
+ S.newAgent=null;S.manualAssignment=null;S.manualTemplate='文件交付';S.manualPerson='br';S.manualDeadline='2026-08-28T18:00';
  closeMod();S.view='thread';S.tid=id;renderNav();render();$('view').scrollTo(0,0);toast('任务已创建 · 暂未匹配到合适的 Agent');
 }
 
@@ -353,33 +353,16 @@ try{
 }catch(e){}
 const drawerExpandObserver=new MutationObserver(()=>syncDrawerExpandControl());
 drawerExpandObserver.observe($('dw'),{childList:true});
-const opensAgentWorkByDefault=!location.hash&&permissionCanAccessView('agent')&&permissionHasPage('work');
-const opensKnowledgeByDefault=!location.hash&&!opensAgentWorkByDefault&&permissionHasPage('know.src');
-const opensWorkByDefault=!location.hash&&!opensAgentWorkByDefault&&!opensKnowledgeByDefault&&permissionCanAccessView('work');
-const defaultCreatorIntake=opensWorkByDefault?creatorTask('t-douyin-creators'):null;
-if(opensAgentWorkByDefault){
- S.view='agent';
- S.atab=AGENT_WORK_TAB;
- S.tid=null;
- S.hist=[];
-}else if(opensKnowledgeByDefault){
- S.view='know';
- S.kgrp='src';
- S.ktab=KB_DEFAULT_SOURCE_TAB;
- S.tid=null;
- S.hist=[];
-}else if(opensWorkByDefault){
- S.view=defaultCreatorIntake?'thread':'work';
- S.tid=defaultCreatorIntake?defaultCreatorIntake.id:null;
- S.hist=[];
- if(defaultCreatorIntake&&canAdjustPrestartPlan(defaultCreatorIntake))openCreatorIntakeForm(defaultCreatorIntake);
-}else if(!location.hash&&permissionCanAccessView('agent')){
- S.view='agent';
- S.tid=null;
- S.hist=[];
- personalAgentDefaultDemo();
+if(!location.hash&&!permissionCanAccessView('work')){
+ if(permissionHasPage('know.src')){
+  S.view='know';
+  S.kgrp='src';
+  S.ktab=KB_DEFAULT_SOURCE_TAB;
+ }else if(permissionCanAccessView('agent')){
+  S.view='agent';
+  personalAgentDefaultDemo();
+ }else{
+  S.view=permissionFirstView();
+ }
 }
 renderNav();render();
-if(defaultCreatorIntake?.creatorIntake.stage==='form'){
- requestAnimationFrame(()=>document.querySelector('.prestart-plan')?.parentElement?.scrollIntoView({block:'start'}));
-}
