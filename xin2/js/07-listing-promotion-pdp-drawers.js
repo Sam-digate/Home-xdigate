@@ -1030,6 +1030,8 @@ function dTpl(a){
 /* ---- generic doc ---- */
 function dDoc(a){
  if(a.inspection)return inspectionSummary(a);
+ if(a.mode==='doc'&&a.body)return `<div class="fld"><label>标题</label><input readonly value="${esc(a.ttl)}"></div>
+ <div class="fld"><label>正文</label><textarea readonly rows="12">${esc(a.body)}</textarea></div>`;
  return `<div class="fld"><label>标题</label><input value="${esc(a.ttl)}"></div>
  <div class="fld"><label>正文</label><textarea rows="12">${esc(a.ex)}
 

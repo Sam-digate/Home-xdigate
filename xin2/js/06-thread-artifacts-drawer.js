@@ -331,6 +331,41 @@ function threadAnsweredNode(content,author=U.du){
   <div class="bub me"><div class="who"><span class="avs" style="background:${author.c}">${esc(author.s)}</span><span class="nm">${esc(author.n)}</span><span class="tm">刚刚</span></div>${content}</div></div>`;
 }
 
+function weeklyDemoFold(label, header, content, defaultOpen, canPromote=false){
+ return `<div class="node ok"><div class="nlab">${label}</div>
+  <div class="bub weekly-demo-card${canPromote?' weekly-demo-promotable':''}">
+   ${header}
+   <details class="weekly-demo-fold"${defaultOpen?' open':''}>
+    <summary>
+     <span class="weekly-demo-toggle"><span class="weekly-demo-expand">展开</span><span class="weekly-demo-collapse">收起</span></span>
+    </summary>
+    <div class="weekly-demo-content">${content}</div>
+   </details>
+   ${canPromote?`<div class="weekly-demo-actions"><button type="button" class="btn ghost sm" onclick="promoteThread()">变成例行 ↗</button></div>`:''}
+  </div></div>`;
+}
+
+function weeklyDemoPlanNode(t, hasOutput){
+ const {steps, status}=t.plan;
+ const completed=steps.filter(step=>step.s==='ok').length;
+ const running=steps.filter(step=>step.s==='act').length;
+ const progress=`${completed}/${steps.length} 步已完成${running?` · ${running} 步进行中`:''}`;
+ const agent=AG[t.ag];
+ const traceButton=`<button type="button" class="who agent-run-hit weekly-demo-trace" onclick="openTrace('${t.ag}','${t.id}')" title="查看运行状态" aria-label="查看${esc(agent.n)}运行状态">
+  <span class="avs" style="background:${agent.c}">${esc(agent.s)}</span><span class="nm">${esc(agent.n)}</span>
+  <span class="chip mut">计划 v${t.plan.v}</span>
+  <span class="weekly-demo-summary"><span>${esc(progress)}</span></span>
+  <span class="tm">${status==='confirmed'?'已批准':'待确认'}</span>
+ </button>`;
+ const body=`<ol class="weekly-demo-steps">${steps.map(step=>`
+  <li>
+   <span class="avs" aria-hidden="true" style="background:${AG[step.ag].c}">${esc(AG[step.ag].s)}</span>
+   <div><b>${esc(step.l)}</b><div>${esc(step.m)}</div></div>
+   <span class="weekly-demo-state">${esc(step.r)}</span>
+  </li>`).join('')}</ol>`;
+ return weeklyDemoFold('计划 · PLAN',traceButton,body,!hasOutput||status!=='confirmed',status==='confirmed'&&t.st!=='done');
+}
+
 function vThread(){
  const t=T.find(x=>x.id===S.tid);if(!t||t.deletedAt)return vSoon();
  if(t.crm&&typeof crmThreadHTML==='function')return crmThreadHTML(t);
@@ -389,7 +424,7 @@ function vThread(){
         <div style="font-size:var(--fs-sm);color:var(--t2)">${t.standing==='ana'
           ?'这是<b>常驻分析线程</b>——所有数据问题都问在这一条里，不会每问一次开一条。结论按时间往下排，旧的进历史。<br>如果一个结论要真的动手做，用产出上的<b>建单去做</b>另开一条——<b>问不是做</b>。'
           :'这是一条<b>常驻线程</b>——例行每次触发都跑在这里，不会每天新开一条。只有产出需要你处理时才会浮到「今日」。'}</div></div></div>`:''}
-    ${t.permissionBlocked?permissionBlockedPlanNode(t):t.manualPending?manualAssignmentNode(t):t.prestartDemo?prestartPlanNode(t):t.slackTaskAgent?slackAssignmentNode(t.slackTaskAgent):`<div class="node ok"><div class="nlab">${t.standing?'本次 · 计划':'计划 · PLAN'}</div>
+    ${t.weeklyFoldDemo?weeklyDemoPlanNode(t,visibleArtifacts.length>0):t.permissionBlocked?permissionBlockedPlanNode(t):t.manualPending?manualAssignmentNode(t):t.prestartDemo?prestartPlanNode(t):t.slackTaskAgent?slackAssignmentNode(t.slackTaskAgent):`<div class="node ok"><div class="nlab">${t.standing?'本次 · 计划':'计划 · PLAN'}</div>
       <div class="bub"><div class="who${t.manualAssignee?'':' agent-run-hit'}" ${t.manualAssignee?'':`role="button" tabindex="0" onclick="openTrace('${t.ag}','${t.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTrace('${t.ag}','${t.id}')}" title="查看运行状态"`}>${t.manualAssignee?`<span class="avs" style="background:${U[manualTaskPeople(t)[0]].c}">${U[manualTaskPeople(t)[0]].s}</span><span class="nm">${manualPeopleLabel(manualTaskPeople(t))}</span><span class="chip mut">人工执行</span>`:`<span class="avs" style="background:${a.c}">${a.s}</span><span class="nm">${a.n}</span>`}
           ${t.hidePlanVersion?'':`<span class="chip mut">计划 v${t.plan.v||1}</span>`}<span class="tm">${t.plan.v>1?'已调整':'已批准'}</span></div>
         <div style="margin-bottom:var(--sp-3);color:var(--t2)">${esc(t.plan.tx)}</div>
@@ -414,6 +449,7 @@ function vThread(){
           <button class="btn" onclick="sendAns()">${t.ask.ppt?'提交并继续':'补齐并继续'}</button>
           ${t.ask.channels||t.ask.ppt?'':`<span style="font-size:var(--fs-xs);color:var(--t3)">${Object.keys(S.ans||{}).length}/${t.ask.qs.length} 已选 · 也可以直接在下面留言说明</span>`}</div>
       </div></div>`:''}
+    ${t.weeklyFoldDemo?weeklyDemoFold('你的补充 · ANSWERED',`<div class="weekly-demo-summary weekly-demo-preview"><strong>已提交</strong><span>${esc(t.weeklySupplement.split('\n')[0])}</span></div>`,`<div class="weekly-demo-text">${esc(t.weeklySupplement)}</div>`,!visibleArtifacts.length):''}
     ${!t.slackTaskAgent&&t.answered?threadAnsweredNode(t.answered.map((answer,i)=>`<div style="font-size:var(--fs-sm);padding:var(--sp-1) 0;color:var(--t2)">${t.ask.ppt||t.ask.channels?'':`${t.ask.qs[i].q} → `}<b style="color:var(--t1)">${esc(answer)}</b></div>`).join('')):''}
     ${executionTerminalNode(t)}
     ${t.slackTaskAgent?'':answeredRunningNode(t,a)}
@@ -1048,7 +1084,7 @@ if(a.mode==='roster'||a.mode==='items'){
   <div class="pk-a ${a.sentiment?'sentiment-card-actions':''}">
     ${a.m1?m1InlineActions(a):a.sentiment?sentimentActions(a,false):a.inspection?inspectionActions(a,false):`${a.st==='review'?`<button class="btn sm" onclick="act('${a.id}','批准')">批准</button>
       ${a.mode==='pdpseq'?'':`<button class="btn ghost sm" onclick="act('${a.id}','退回')">退回</button>`}`:''}
-    ${a.mode==='pdpseq'?`<button class="btn ghost sm" onclick="openDw('${a.id}')">查看规划表</button><button class="btn ghost sm" onclick="openDw('${a.id}');dtab(1)">查看图片</button>`:`<button class="btn ghost sm" onclick="openDw('${a.id}')">编辑 ↗</button>`}
+    ${a.mode==='pdpseq'?`<button class="btn ghost sm" onclick="openDw('${a.id}')">查看规划表</button><button class="btn ghost sm" onclick="openDw('${a.id}');dtab(1)">查看图片</button>`:`<button class="btn ghost sm" onclick="openDw('${a.id}')">${a.mode==='doc'?'查看产出':'编辑 ↗'}</button>`}
     ${subCount(a)?`<button class="rvb" onclick="openReview('${a.id}')">评论 <span class="n">${subCount(a)}</span></button>`:''}`}
     <span class="v">v${a.v}${a.sentiment?' · 4天前':' · '+(a.st==='run'?'渲染中':'2小时前')}</span></div>
   ${a.nxt&&a.st==='done'&&(a.inspection||a.sentiment)?`<div class="nxt"><span class="lb">接下来</span>
@@ -1620,6 +1656,7 @@ else if(a.mode==='csa'){
   tabs=['文档'];
   body=inspectionSummary(a)+(S.pc?`<div style="margin-top:var(--sp-4)">${subPane(a)}</div>`:'');
  }
+ else if(a.mode==='doc'){tabs=['文档'];body=dDoc(a);}
  else {tabs=['文档','要点','版本'];body=[dDoc(a),dPts(a),dVer(a)][S.dtab];}
  $('dw').innerHTML=`
   <div class="dw-h">

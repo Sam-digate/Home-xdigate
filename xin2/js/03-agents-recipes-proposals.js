@@ -262,7 +262,7 @@ function startTrace(){
 function traceMeta(m){return String(m||'').split(' · ').filter(x=>!/tokens/i.test(x)).join(' · ');}
 function drawTrace(){
  const id=S.trace,a=AG[id]||{n:id,c:'#8B7FC7',s:'A'};
- const t=T.find(x=>x.id===S.traceT),allTr=TRACE[id]||[];
+ const t=T.find(x=>x.id===S.traceT),allTr=t?.traceSteps??TRACE[id]??[];
  const tr=t?.id==='t16'?executionTraceSteps(t):t&&t.traceOmit?allTr.filter((_,i)=>!t.traceOmit.includes(i)):allTr;
  const agentState=t?.agentStates?.[id];
  const running=t&&(t.st==='run')&&!t.executionCancelled&&(!agentState||agentState==='运行中');

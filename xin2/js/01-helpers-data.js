@@ -165,6 +165,19 @@ const AG={
 const U={du:{n:'Nova',c:'#7C3AED',s:'NO'},so:{n:'Sophie',c:'#E11D48',s:'SO'},br:{n:'Brooks',c:'#0891B2',s:'BR'},ar:{n:'Ariel',c:'#10B981',s:'AR'},sam:{n:'Sam',c:'#7C83C6',s:'SA'}};
 
 const T=[
+{cr:{s:'h',w:'du'},id:'t-weekly-output-fold-demo',trig:'manual',t:'内容 / 达人效果周报 · 折叠演示',camp:null,dom:'内容',ag:'ana',own:'du',weeklyFoldDemo:true,st:'run',up:'刚刚',day:0,lv:'M1',cost:'—',outputCount:1,
+ intent:{who:'du',tx:'整理 12 月 7 日至 13 日的内容与达人效果周报，对比前一周的曝光、互动与带货表现，给出下周的选题和跟进动作。',at:'刚刚'},
+ plan:{v:1,status:'confirmed',tx:'先核对内容和达人数据，再整理结论与下周动作，最后生成周报。',steps:[
+  {ag:'ana',l:'数据分析师',m:'核对两周的内容发布、达人直播与带货数据',s:'ok',r:'已完成'},
+  {ag:'general',l:'通用 Agent',m:'提炼有效做法、下周选题和跟进动作',s:'ok',r:'已完成'},
+  {ag:'rep',l:'报告代理',m:'生成周报初稿并复核数据口径',s:'act',r:'进行中'}]},
+ traceSteps:[
+  {k:'read',h:'读取两周内容与达人数据',b:'对比 12 月 7 日至 13 日与前一周的内容发布、达人直播与成交数据。'},
+  {k:'think',h:'复核大促统计口径',b:'单独记录双十二活动场，保留退款与净成交供后续复查。'},
+  {k:'write',h:'整理周报初稿',b:'汇总本周观察及下周动作，已生成可查看的初稿。'}],
+ weeklySupplement:'给内容和达人负责人看，先写一段结论，再列下周具体动作。\n\n1. 单独标记双十二活动和退款波动，比较时注明口径。\n2. 站外内容列发布量、曝光和互动。样本少于 5 篇时，只写观察。\n3. 达人合作区分直播和短视频，注明哪些内容带来了成交。\n4. 每个下周动作写清负责人、交付时间和复查指标。',
+ arts:[{id:'a-weekly-output-fold-demo',mode:'doc',ty:'周报初稿',ttl:'内容与达人效果周报 · 12 月 7 日至 13 日',by:'rep',v:1,st:'review',pv:'none',vals:[],sub:[],
+  body:'站外内容发布 6 篇，达人直播 3 场。下周继续测试产品实测选题。\n\n统计周期：2026-12-07 至 2026-12-13。以下为模拟数据。\n\n站外内容：本周发布 6 篇，上周 5 篇。产品实测内容贡献了本周最高单篇互动。\n达人合作：3 场直播合计成交 18 单，双十二活动场单独记录。\n下周动作：内容组周二提交两条实测选题，达人组周五复查活动场的退款与净成交。'}],cmts:[]},
 {cr:{s:'h',w:'du'},id:'t-general-agent-demo',trig:'manual',workTop:160,t:'生成好评返现文案',camp:null,dom:'内容',ag:'general',own:'du',generalAgentDemo:true,generalAgentConfirmed:false,prestartDemo:true,st:'review',up:'刚刚',day:0,lv:'M1',cost:'—',outputCount:0,
  intent:{who:'du',tx:'帮我生成一个好评返现的文案。',at:'刚刚'},
  plan:{v:1,status:'pending',startedAt:null,tx:'由通用 Agent 与你通过多轮对话补充使用场景、语气和奖励形式，生成 1 份好评返现文案；提交前检查平台合规风险，不自动发布。',expected:'1 份好评返现文案，可在对话中继续调整。',reason:'这是一次简单的单次文案需求，不需要调用固定业务编排，适合由通用 Agent 承接。',steps:[
