@@ -2154,9 +2154,13 @@ function generateDirectionImages(id,i){
 function seoArticleOverlap(option){
  const match=option.articleOverlap;
  if(!match)return '';
+ const title=match.title?`《${esc(match.title)}》`:'';
+ const article=title&&match.kind==='duplicate'
+  ?`<a href="https://www.up2china.com/" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${title}</a>`
+  :title;
  const counts=match.title?`<span>已发布 ${match.published} 篇 · 正在写 ${match.writing} 篇</span>`:'';
  return `<span class="seo-overlap ${match.kind}">
-  <strong>${esc(match.label)}${match.title?` · 《${esc(match.title)}》`:''}</strong>
+  <strong>${esc(match.label)}${article?` · ${article}`:''}</strong>
   ${counts}<span>${esc(match.reason)}</span>
  </span>`;
 }
@@ -2281,7 +2285,7 @@ function checkSeoTopic(aid,i,button){
  // Demo uses the sample articles referenced by the suggested directions.
  const articles=a.opts.filter(item=>!item.custom&&item.articleOverlap?.title);
  const title=o.t.trim().replace(/^方向[一二三]：/,'');
- const exact=articles.find(item=>item.articleOverlap.title===title||item.t.replace(/^方向[一二三]：/,'')===title);
+ const exact=articles.find(item=>item.articleOverlap.demoTrigger===title||item.articleOverlap.title===title||item.t.replace(/^方向[一二三]：/,'')===title);
  const text=(title+' '+o.e).toLowerCase();
  const match=exact||articles.find(item=>item.articleOverlap.keywords?.some(word=>text.includes(word)));
  if(match){
@@ -2703,7 +2707,7 @@ function confirmSeoIntake(id,inline=false){
  let directions=t.arts.find(x=>x.id==='a-seo-directions');
  if(!directions){
   directions={id:'a-seo-directions',mode:'options',seoFlow:true,ty:'SEO 内容方向',ttl:'Chinese Social media · 内容方向',by:'seo',v:1,st:'review',pv:'none',g:['#93C5FD','#2563EB'],returnLabel:'退回',opts:[
-   {articleOverlap:{kind:'duplicate',label:'内容重复',title:'美国品牌如何选择第一个中国社媒平台',published:1,writing:0,
+   {articleOverlap:{kind:'duplicate',demoTrigger:'重复',label:'内容重复',title:'美国品牌如何选择第一个中国社媒平台',published:1,writing:0,
      keywords:['美国品牌','中国社媒','社交媒体','社媒平台','chinese social media','us brands'],
      reason:'已有文章对比了微信、小红书、抖音和微博，也回答了美国品牌先选哪个平台。建议改写首月运营计划。'},
     t:'方向一：美国品牌进入中国社媒的入门指南',e:'从市场进入决策切入，对比微信、小红书、抖音和微博的角色，帮助美国品牌选择第一站。',g:['#93C5FD','#2563EB'],s:'review',sub:[],questions:['what are chinese social media apps','what social media do chinese use','what is the chinese social media app','which Chinese social media platform should US brands start with','how do brands get started on Xiaohongshu'],angles:['填写这篇文章的写作角度']},
