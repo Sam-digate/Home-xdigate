@@ -2151,6 +2151,16 @@ function generateDirectionImages(id,i){
 }
 
 /* ---- option-set drawer ---- */
+function seoArticleOverlap(option){
+ const match=option.articleOverlap;
+ if(!match)return '';
+ const counts=match.title?`<span>已发布 ${match.published} 篇 · 正在写 ${match.writing} 篇</span>`:'';
+ return `<span class="seo-overlap ${match.kind}">
+  <strong>${esc(match.label)}${match.title?` · 《${esc(match.title)}》`:''}</strong>
+  ${counts}<span>${esc(match.reason)}</span>
+ </span>`;
+}
+
 function seoDirectionClarification(a){
  const selected=a.st==='done'?a.selected:a.draftDirection;
  if(a.st==='done')return threadAnsweredNode(`<b>已选内容方向：</b>${esc(a.opts[selected]?.t||'')}`);
@@ -2162,7 +2172,7 @@ function seoDirectionClarification(a){
    const active=selected===i;
    return `<section class="seo-direction-option${active?' on':''}${option.custom?' custom':''}"><label class="seo-direction-choice">
     <input type="radio" name="seo-direction-${a.id}" ${active?'checked':''} onchange="selectInlineSeoDirection('${a.id}',${i})">
-    ${active?`<b>${option.custom?'自定义方向':`方向${['一','二','三'][i]||i+1}`}</b>`:`<span><b>${esc(option.t||(option.custom?'自定义方向':''))}</b><small>${esc(option.e)}</small></span>`}</label>
+    ${active?`<b>${option.custom?'自定义方向':`方向${['一','二','三'][i]||i+1}`}</b><span class="st done">${LANG==='en'?'Selected':'已选择'}</span>`:`<span class="seo-direction-preview"><b>${esc(option.t||(option.custom?'自定义方向':''))}</b><small>${esc(option.e)}</small>${seoArticleOverlap(option)}</span>`}</label>
     ${option.custom?`<button type="button" class="btn ghost sm seo-direction-remove" title="删除自定义方向" aria-label="删除自定义方向" onclick="removeCustomSeoDirection('${a.id}',${i})">删除</button>`:''}
     ${active?dSeoDirection(a,i):''}</section>`;
   }).join('')}</div>
@@ -2197,8 +2207,15 @@ function selectInlineSeoDirection(id,index){
 function dSeoDirection(a,i){
  const o=a.opts[i],questions=o.questions||[],angles=o.angles||[];
  return `<div class="seo-direction-detail">
-  <div class="fld"><label>选题名称</label><input value="${esc(o.t)}" oninput="updateSeoDirectionField('${a.id}',${i},'t',this.value)"></div>
-  <div class="fld"><label>选题说明</label><textarea rows="5" oninput="updateSeoDirectionField('${a.id}',${i},'e',this.value)">${esc(o.e)}</textarea></div>
+  <div class="fld"><label>选题名称</label>
+   <div class="seo-topic-row">
+    <input value="${esc(o.t)}" oninput="updateSeoDirectionField('${a.id}',${i},'t',this.value,this)">
+    ${o.custom?`<button type="button" class="btn ghost seo-check" ${o.t.trim()?'':'disabled'} onclick="checkSeoTopic('${a.id}',${i},this)">${o.articleOverlap?'重新检测':'检测重复'}</button>`:''}
+   </div>
+   ${o.custom?`<div class="seo-check-result" role="status">${seoArticleOverlap(o)}</div>`:''}
+  </div>
+  <div class="fld"><label>选题说明</label><textarea rows="5" oninput="updateSeoDirectionField('${a.id}',${i},'e',this.value,this)">${esc(o.e)}</textarea></div>
+  ${o.custom?'':seoArticleOverlap(o)}
   <section class="seo-direction-section"><div class="seo-direction-section-title">覆盖问题 <span>· ${questions.length} 个</span></div>
    <div class="seo-direction-chips">${questions.map((q,j)=>o.questionVolumes?.[j]!=null?`<span>${esc(q)} <small class="seo-question-volume" title="示例搜索量">${o.questionVolumes[j]}</small><button type="button" title="移除问题" aria-label="移除问题：${esc(q)}" onclick="removeSeoQuestion('${a.id}',${i},${j})">×</button></span>`:o.editingQuestion===j?`<form class="seo-question-edit" onsubmit="addSeoQuestion(event,'${a.id}',${i},${j})" onkeydown="if(event.key==='Escape'){event.preventDefault();event.stopPropagation();editSeoQuestion('${a.id}',${i},null)}">
      <input name="question" aria-label="编辑覆盖问题" value="${esc(q)}" required><button type="submit">确认</button>
@@ -2244,7 +2261,39 @@ function removeSeoQuestion(id,index,questionIndex){
  option.edited=true;
  refreshDrawerReturn(id);
 }
-function updateSeoDirectionField(aid,i,key,value){const [,a]=findArt(aid),o=a?.opts?.[i];if(!o)return;o[key]=value;o.edited=true;}
+function updateSeoDirectionField(aid,i,key,value,input){
+ const [,a]=findArt(aid),o=a?.opts?.[i];
+ if(!o)return;
+ o[key]=value;
+ o.edited=true;
+ if(!o.custom)return;
+ delete o.articleOverlap;
+ const detail=input.closest('.seo-direction-detail');
+ const button=detail.querySelector('.seo-check');
+ button.disabled=!o.t.trim();
+ button.textContent='检测重复';
+ detail.querySelector('.seo-check-result').replaceChildren();
+}
+
+function checkSeoTopic(aid,i,button){
+ const [,a]=findArt(aid),o=a?.opts?.[i];
+ if(!o?.custom||!o.t.trim())return;
+ // Demo uses the sample articles referenced by the suggested directions.
+ const articles=a.opts.filter(item=>!item.custom&&item.articleOverlap?.title);
+ const title=o.t.trim().replace(/^方向[一二三]：/,'');
+ const exact=articles.find(item=>item.articleOverlap.title===title||item.t.replace(/^方向[一二三]：/,'')===title);
+ const text=(title+' '+o.e).toLowerCase();
+ const match=exact||articles.find(item=>item.articleOverlap.keywords?.some(word=>text.includes(word)));
+ if(match){
+  const {title,published,writing}=match.articleOverlap;
+  o.articleOverlap={title,published,writing,kind:exact?'duplicate':'related',label:exact?'内容重复':'主题相关',
+   reason:exact?'选题与已有文章高度重合，建议换一个切入角度。':'选题与已有文章涉及相同主题，建议对比目标读者和核心问题。'};
+ }else{
+  o.articleOverlap={kind:'clear',label:'未发现相似文章',reason:'在示例文章中未匹配到相似选题。'};
+ }
+ button.textContent='重新检测';
+ button.closest('.seo-direction-detail').querySelector('.seo-check-result').innerHTML=seoArticleOverlap(o);
+}
 function updateSeoDirectionAngle(aid,i,j,value){const [,a]=findArt(aid),o=a?.opts?.[i];if(!o?.angles)return;o.angles[j]=value;o.edited=true;}
 function selectSeoDirectionAngle(aid,i,j){const [,a]=findArt(aid),o=a?.opts?.[i];if(o)o.activeAngle=j;}
 function addSeoDirectionAngle(aid,i){const [,a]=findArt(aid),o=a?.opts?.[i];if(!o)return;o.angles=o.angles||[];o.angles.push('填写这篇文章的写作角度');o.activeAngle=o.angles.length-1;o.edited=true;refreshDrawerReturn(aid);}
@@ -2654,9 +2703,17 @@ function confirmSeoIntake(id,inline=false){
  let directions=t.arts.find(x=>x.id==='a-seo-directions');
  if(!directions){
   directions={id:'a-seo-directions',mode:'options',seoFlow:true,ty:'SEO 内容方向',ttl:'Chinese Social media · 内容方向',by:'seo',v:1,st:'review',pv:'none',g:['#93C5FD','#2563EB'],returnLabel:'退回',opts:[
-   {t:'方向一：美国品牌进入中国社媒的入门指南',e:'从市场进入决策切入，对比微信、小红书、抖音和微博的角色，帮助美国品牌选择第一站。',g:['#93C5FD','#2563EB'],s:'review',sub:[],questions:['what are chinese social media apps','what social media do chinese use','what is the chinese social media app','which Chinese social media platform should US brands start with','how do brands get started on Xiaohongshu'],angles:['填写这篇文章的写作角度']},
-   {t:'方向二：中国社媒平台与用户场景对比',e:'以平台对照为主线，比较用户人群、内容形态、商业能力和适合的品牌目标。',g:['#C4B5FD','#7C3AED'],s:'review',sub:[],questions:['most popular social media in China','WeChat vs Xiaohongshu','Chinese social media demographics','how does Douyin differ from TikTok','which Chinese platforms support social commerce'],angles:['填写这篇文章的写作角度']},
-   {t:'方向三：从策略到执行的中国社媒营销框架',e:'围绕目标、平台组合、内容本地化、达人合作与效果衡量，提供可执行的落地框架。',g:['#6EE7B7','#059669'],s:'review',sub:[],questions:['China social media marketing strategy','how to market in China','Chinese influencer marketing','how should brands localize content for China','how to measure a Chinese social media campaign'],angles:['填写这篇文章的写作角度']}
+   {articleOverlap:{kind:'duplicate',label:'内容重复',title:'美国品牌如何选择第一个中国社媒平台',published:1,writing:0,
+     keywords:['美国品牌','中国社媒','社交媒体','社媒平台','chinese social media','us brands'],
+     reason:'已有文章对比了微信、小红书、抖音和微博，也回答了美国品牌先选哪个平台。建议改写首月运营计划。'},
+    t:'方向一：美国品牌进入中国社媒的入门指南',e:'从市场进入决策切入，对比微信、小红书、抖音和微博的角色，帮助美国品牌选择第一站。',g:['#93C5FD','#2563EB'],s:'review',sub:[],questions:['what are chinese social media apps','what social media do chinese use','what is the chinese social media app','which Chinese social media platform should US brands start with','how do brands get started on Xiaohongshu'],angles:['填写这篇文章的写作角度']},
+   {articleOverlap:{kind:'related',label:'主题相关',title:'微信与小红书的用户画像对比',published:1,writing:1,
+     keywords:['微信','小红书','用户画像','wechat','xiaohongshu'],
+     reason:'已有文章侧重用户画像。本篇可补充抖音和微博，按品牌曝光、获客和成交对比平台。'},
+    t:'方向二：中国社媒平台与用户场景对比',e:'以平台对照为主线，比较用户人群、内容形态、商业能力和适合的品牌目标。',g:['#C4B5FD','#7C3AED'],s:'review',sub:[],questions:['most popular social media in China','WeChat vs Xiaohongshu','Chinese social media demographics','how does Douyin differ from TikTok','which Chinese platforms support social commerce'],angles:['填写这篇文章的写作角度']},
+   {articleOverlap:{kind:'clear',label:'未发现相似文章',
+     reason:'现有文章主要讨论平台选择，尚未覆盖从内容本地化、达人合作到效果衡量的完整流程。'},
+    t:'方向三：从策略到执行的中国社媒营销框架',e:'围绕目标、平台组合、内容本地化、达人合作与效果衡量，提供可执行的落地框架。',g:['#6EE7B7','#059669'],s:'review',sub:[],questions:['China social media marketing strategy','how to market in China','Chinese influencer marketing','how should brands localize content for China','how to measure a Chinese social media campaign'],angles:['填写这篇文章的写作角度']}
   ]};
   const sampleVolumes=[[8000,4300,3800,2100,1600],[7500,4000,4100,3600,1900],[5600,3200,2700,1800,1200]];
   directions.opts.forEach((option,index)=>{option.questionVolumes=sampleVolumes[index];});

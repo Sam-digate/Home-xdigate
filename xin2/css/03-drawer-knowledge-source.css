@@ -758,6 +758,10 @@ span.thread-agent-mini:hover{background:none;color:var(--t1);cursor:default}
 
 /* SEO content-direction detail */
 .seo-direction-detail{display:flex;flex-direction:column;gap:var(--sp-4)}
+.seo-topic-row{display:flex;align-items:center;gap:var(--sp-2)}
+.seo-topic-row input{min-width:0}
+.seo-topic-row .seo-check{flex-shrink:0;white-space:nowrap}
+.seo-check-result:not(:empty){margin-top:var(--sp-2)}
 .seo-direction-choices{display:grid;gap:var(--sp-3);margin-top:var(--sp-3)}
 .seo-direction-option{border:1px solid var(--border);border-radius:var(--r-sm)}
 .seo-direction-option.on{border-color:var(--primary)}
@@ -765,9 +769,15 @@ span.thread-agent-mini:hover{background:none;color:var(--t1);cursor:default}
 .seo-direction-option.custom>.seo-direction-choice{padding-right:72px}
 .seo-direction-remove{position:absolute;top:6px;right:8px;color:var(--danger-fg)}
 .seo-direction-choice{display:flex;align-items:flex-start;gap:var(--sp-3);padding:var(--sp-3);cursor:pointer}
-.seo-direction-option.on>.seo-direction-choice{background:var(--surface-tint);border-radius:var(--r-sm) var(--r-sm) 0 0}
+.seo-direction-option.on>.seo-direction-choice{align-items:center;background:var(--surface-tint);border-radius:var(--r-sm) var(--r-sm) 0 0}
 .seo-direction-option>.seo-direction-detail{padding:var(--sp-3)}
 .seo-direction-choice small{display:block;margin-top:var(--sp-1);color:var(--t2);line-height:1.6}
+.seo-direction-preview{flex:1;min-width:0}
+.seo-overlap{display:grid;gap:2px;padding:8px 10px;border-radius:var(--r-sm);font-size:var(--fs-sm);line-height:1.55;overflow-wrap:anywhere}
+.seo-direction-preview .seo-overlap{margin-top:var(--sp-2)}
+.seo-overlap.duplicate{background:#fff1f2;color:#b91c1c}
+.seo-overlap.related{background:#eff6ff;color:#1d4ed8}
+.seo-overlap.clear{background:var(--ok-bg);color:var(--ok-fg)}
 .seo-direction-chips button{margin-left:6px;color:inherit;font-size:var(--fs-md);cursor:pointer}
 .seo-direction-section{padding-top:var(--sp-4);border-top:1px solid var(--border)}
 .seo-direction-section-title{color:var(--t1);font-size:var(--fs-sm);font-weight:700}
