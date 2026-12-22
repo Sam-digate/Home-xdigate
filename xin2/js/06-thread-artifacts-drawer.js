@@ -2832,7 +2832,7 @@ function dSeoApprovedDirection(a){
 function dSeoImgs(a){
  const imgs=planImgs().slice(0,1);
  return `<div style="font-size:var(--fs-sm);color:var(--t2);margin-bottom:var(--sp-3)">图片素材 · 1 张</div>
- <div class="imgs">${imgs.map((x,i)=>`<button class="imgc" onclick="openSeoImage(${i})" style="background-image:url('${x.src}');background-size:cover;background-position:center"><span class="lb">图片 ${i+1}</span></button>`).join('')}</div>`;
+ ${outputImageGrid(imgs,i=>`openSeoImage(${i})`)}`;
 }
 function dSeoOut(a){
  return `<section class="seo-kw-section"><div class="seo-kw-title">文章结构 <span class="count">· 5 个 H2</span></div>

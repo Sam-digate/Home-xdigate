@@ -305,7 +305,8 @@ function togglePromotionPlan(id,i){S.promotionPlanOpen=S.promotionPlanOpen||{};c
 function setAllPromotionPlans(id,open){const [,a]=findArt(id);if(!a?.promotion)return;S.promotionPlanOpen=S.promotionPlanOpen||{};a.promotion.rows.forEach((_,i)=>S.promotionPlanOpen[id+':'+i]=open);drawDw();}
 function dPromotionImages(a){
  const images=a.promotion.images;
- return `<div style="font-size:var(--fs-sm);color:var(--t2);margin-bottom:var(--sp-3)">推广图片 · ${images.length} 张</div><div class="imgs">${images.map((x,i)=>`<button class="imgc ${x.generating?'generating':''}" onclick="openPromotionImage('${a.id}',${i})" style="${x.generating?'':`background-image:url('${esc(x.src)}');background-size:cover;background-position:center`}"><span class="lb">${esc(x.l)}</span>${x.generating?'<div class="detail-card-generating"><span class="spin"></span><span>图片生成中...</span></div>':''}</button>`).join('')}</div>${images.length?'':'<div class="empty">暂无图片</div>'}`;
+ return `<div style="font-size:var(--fs-sm);color:var(--t2);margin-bottom:var(--sp-3)">推广图片 · ${images.length} 张</div>
+  ${images.length?outputImageGrid(images,i=>`openPromotionImage('${a.id}',${i})`):'<div class="empty">暂无图片</div>'}`;
 }
 function dPromotionVersions(a){return a.promotion.versions.map(v=>`<div class="vrow"><span class="vv">v${v.v}</span><span class="vt">${esc(v.label)}</span><span class="vd">${esc(v.at)}</span></div>`).join('');}
 function promotionFooter(a){
@@ -427,6 +428,7 @@ function drawPromotionImage(){
   </div>
   <button class="img-modal-nav next" onclick="stepPromotionImage(1)" title="下一张" ${images.length<2?'disabled':''}><i data-lucide="chevron-right"></i></button>
  </div>`;
+ window.localImageEdit?.mount(x,drawPromotionImage);
  $('mod').classList.add('on');kpIcons();
 }
 function setPromotionImageField(key,value){
@@ -474,7 +476,12 @@ function regeneratePromotionImage(){
 async function downloadPromotionImages(id,index,button){
  const [,a]=findArt(id);if(!a?.promotion)return;const images=(index===null?a.promotion.images:[a.promotion.images[index]]).filter(x=>x&&!x.generating);if(!images.length){toast('暂无可下载的图片');return;}
  if(button)button.disabled=true;let count=0;
- for(const x of images){try{const response=await fetch(x.src);if(!response.ok)throw new Error('Image unavailable');const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='推广计划-'+x.l.replace(/[\\/:*?"<>|]/g,'-')+(blob.type.includes('png')?'.png':blob.type.includes('webp')?'.webp':'.jpg');document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);count++;}catch(e){/* Keep downloading the other images if one source fails. */}}
+ for(const x of images){
+  try{
+   await downloadOutputImage(x.src,'推广计划-'+x.l);
+   count++;
+  }catch(e){/* Continue with the remaining images. */}
+ }
  if(button)button.disabled=false;toast(count===images.length?'已发起 '+count+' 张图片下载':`已发起 ${count} 张下载，${images.length-count} 张读取失败，请重试`);
 }
 
@@ -983,13 +990,55 @@ function openWholePage(){
  if(window.lucide)lucide.createIcons({root:$('mod'),attrs:{width:16,height:16,'stroke-width':1.8}});
 }
 
+async function downloadOutputImage(src,name){
+ const response=await fetch(src);
+ if(!response.ok)throw new Error('Image unavailable');
+ const blob=await response.blob();
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');
+ link.href=url;
+ const extension=blob.type.split('/')[1]?.replace('jpeg','jpg')||'jpg';
+ link.download=name.replace(/[\\/:*?"<>|]/g,'-')+'.'+extension;
+ document.body.appendChild(link);
+ link.click();
+ link.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+async function downloadOutputCard(button){
+ const image=button.closest('.output-image').querySelector('img');
+ button.disabled=true;
+ try{
+  await downloadOutputImage(image.src,image.alt);
+  toast('已发起图片下载');
+ }catch(e){
+  toast('下载失败，请打开原图后另存');
+ }finally{
+  button.disabled=false;
+ }
+}
+function outputImageGrid(images,openImage){
+ return `<div class="imgs">${images.map((image,i)=>{
+  const name=esc(image.l);
+  const open=openImage(i);
+  if(image.generating)return `<div class="output-image">
+   <button class="imgc generating" onclick="${open}"><span class="detail-card-generating"><span class="spin"></span>图片生成中…</span></button>
+   <div>${name}</div></div>`;
+  const src=esc(image.src);
+  return `<div class="output-image">
+   <button class="output-preview" onclick="${open}"><img src="${src}" alt="${name}"></button>
+   <div>${name} · <a href="${src}" target="_blank" rel="noopener noreferrer">查看原图 ↗</a></div>
+   <div class="output-image-actions">
+    <button class="btn ghost sm output-edit" onclick="${open}">修改此图</button>
+    <button class="btn ghost sm" onclick="downloadOutputCard(this)">下载原图</button>
+   </div>
+  </div>`;
+ }).join('')}</div>`;
+}
 function dImgs(a){
  return `<div style="display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-3)">
    <span style="font-size:var(--fs-sm);color:var(--t2);flex:1">详情图 · 9 张 · 上下拼起来就是整张详情页</span>
    <button class="btn ghost sm" onclick="openWholePage()">看整页 ↗</button></div>
- <div class="imgs">${detailImgs().map((x,i)=>x.generating
-   ?`<button class="imgc generating" onclick="openDetailImage(${i})"><span class="lb">${x.l}</span><div class="detail-card-generating"><span class="spin"></span><span>图片生成中...</span></div></button>`
-   :`<button class="imgc" onclick="openDetailImage(${i})" style="background-image:url('${x.src}');background-size:cover;background-position:center"><span class="lb">${x.l}</span></button>`).join('')}</div>`;
+ ${outputImageGrid(detailImgs(),i=>`openDetailImage(${i})`)}`;
 }
 function dAplus(a){
  const M=[['品牌故事','已沿用上一版'],['成分实验对比','本次新增 · 8 周数据'],['使用方法','已更新'],['敏感肌说明','已沿用'],['会场利益点','本次新增']];
@@ -1192,15 +1241,15 @@ function activityPlanAccordion(p){
 }
 function dPlanImgs(p){
  const imgs=planImgs();
- return `<div style="font-size:var(--fs-sm);color:var(--t2);margin-bottom:var(--sp-3)">图片素材 · 3 张</div>
- <div class="imgs">${imgs.map((x,i)=>`<button class="imgc" onclick="openPlanImage(${i})" style="background-image:url('${x.src}');background-size:cover;background-position:center"><span class="lb">${x.l}</span></button>`).join('')}</div>`;
+ return `<div style="font-size:var(--fs-sm);color:var(--t2);margin-bottom:var(--sp-3)">图片素材 · ${imgs.length} 张</div>
+ ${outputImageGrid(imgs,i=>`openPlanImage(${i})`)}`;
 }
-function planImgs(){return [
+function planImgs(){const images=[
   {l:'图片 1',src:'https://images.unsplash.com/photo-1556229010-6c3f2c9ca5f8?auto=format&fit=crop&w=900&q=85'},
   {l:'图片 2',src:'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=900&q=85'},
   {l:'图片 3',src:'https://images.unsplash.com/photo-1611080541599-8c6dbde6ed28?auto=format&fit=crop&w=900&q=85'}
-];}
-function detailImgs(){return [
+];return window.localImageEdit?.versions(images) || images;}
+function detailImgs(){const images=[
   {l:'第一屏 · 首屏 KV',ps:'包含产品',src:'https://images.unsplash.com/photo-1556229010-6c3f2c9ca5f8?auto=format&fit=crop&w=1200&q=85'},
   {l:'第二屏 · 痛点引入',ps:'不包含产品',src:'https://images.unsplash.com/photo-1570172619644-dfd03ed5d881?auto=format&fit=crop&w=1200&q=85'},
   {l:'第三屏 · 核心卖点',ps:'产品作为辅助元素出现',src:'https://images.unsplash.com/photo-1611080541599-8c6dbde6ed28?auto=format&fit=crop&w=1200&q=85'},
@@ -1210,7 +1259,7 @@ function detailImgs(){return [
   {l:'第七屏 · 实测对比',ps:'不包含产品',src:'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?auto=format&fit=crop&w=1200&q=85'},
   {l:'第八屏 · 使用方法',ps:'包含产品',src:'https://images.unsplash.com/photo-1556228578-0d85b1a4d571?auto=format&fit=crop&w=1200&q=85'},
   {l:'第九屏 · 规格与购买',ps:'产品作为辅助元素出现',generating:!S.detailImagesComplete,src:'https://images.unsplash.com/photo-1596755389378-c31d21fd1273?auto=format&fit=crop&w=1200&q=85'}
-];}
+];return window.localImageEdit?.versions(images) || images;}
 function activeImageSet(){return S.piSet==='detail'?detailImgs():S.piSet==='seo'?planImgs().slice(0,1):planImgs();}
 function activeImagePrompt(x){return (S.piSet==='detail'?'天猫详情页护肤精华产品图 ':S.piSet==='seo'?'SEO 文章配图 ':'小红书活动策划')+x.l+'，护肤精华真实使用场景，自然光，干净克制的生活方式画面。'+(x.ps?' '+x.ps+'。':'');}
 function detailProductClass(s){return s==='包含产品'?'include':s==='不包含产品'?'exclude':'assist';}
@@ -1220,7 +1269,7 @@ function openDetailImage(i){S.piSet='detail';S.pi=i;drawPlanImage();}
 function stepPlanImage(d){
  const n=activeImageSet().length;
  S.pi=(S.pi+d+n)%n;
- updatePlanImage();
+ if(window.localImageEdit)drawPlanImage();else updatePlanImage();
 }
 function drawPlanImage(){
  const imgs=activeImageSet(),i=S.pi||0,x=imgs[i];
@@ -1248,6 +1297,7 @@ function drawPlanImage(){
   <button class="img-modal-nav next" onclick="stepPlanImage(1)" title="下一张"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
  </div>`;
  $('mod').classList.add('on');
+ window.localImageEdit?.mount(x,drawPlanImage);
 }
 function updatePlanImage(){
  const imgs=activeImageSet(),targetIndex=S.pi||0,x=imgs[targetIndex],img=$('pi-preview'),pre=new Image();
