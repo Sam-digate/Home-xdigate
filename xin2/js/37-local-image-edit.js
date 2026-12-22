@@ -4,7 +4,7 @@ window.localImageEdit = (() => {
  function versions(images) {
   return images.map(image => {
    const key = JSON.stringify([S.aid, S.oi ?? 0, image.l, image.src]);
-   return {...image, editKey:key, src:edits.get(key) || image.src};
+   return {...image, editKey:key, originalLocalSrc:edits.has(key) ? image.src : null, src:edits.get(key) || image.src};
   });
  }
 
@@ -32,13 +32,13 @@ window.localImageEdit = (() => {
    if (changed) URL.revokeObjectURL(previous);
    drawDw();
    redraw();
-   toast(url ? '已采纳修改，可在局部修改中恢复原图' : '已恢复原图');
+   if (!url) toast('已恢复原图');
   }
   function switchMode(on) {
    whole.setAttribute('aria-pressed',!on);
    local.setAttribute('aria-pressed',on);
    box.classList.toggle('le-active',on);
-   if (on && !box.querySelector('.le-stage')) editor(box,side,image.src,changed,commit);
+   if (on && !box.querySelector('.le-stage')) editor(box,side,image.src,image.originalLocalSrc,commit);
   }
   whole.onclick = () => switchMode(false);
   local.onclick = () => switchMode(true);
@@ -49,28 +49,30 @@ window.localImageEdit = (() => {
   ['brush','画笔','paintbrush'],['box','框选','square-dashed'],['erase','橡皮擦','eraser'],
   ['undo','撤销','undo-2'],['redo','重做','redo-2'],['clear','清空选区','trash-2']
  ];
- function editor(box,side,src,changed,commit) {
+ function editor(box,side,src,baseSrc,commit) {
+  const changed=!!baseSrc;
   const stage = document.createElement('div');
   stage.className = 'le-stage';
   stage.innerHTML = `
-   <div class="le-top"><span>在图片上涂抹或框选修改区域</span>
+   <div class="le-top"><span ${changed?'hidden':''}>在图片上涂抹或框选修改区域</span>
+    <div class="le-versions" role="group" aria-label="图片版本" ${changed?'':'hidden'}>
+     <button aria-pressed="false">原图</button><button aria-pressed="true">修改后</button>
+    </div>
     <label>缩放 <input type="range" min="100" max="300" value="100" step="10"><output>100%</output></label>
    </div>
    <div class="le-scroll"><div class="le-paper">
-    <img alt="原图" draggable="false"><canvas></canvas><i></i>
-    <div class="le-compare" hidden><img alt="修改预览"><b></b>
-     <input aria-label="拖动对比原图与修改效果" type="range" value="50">
-    </div>
+    <img alt="${changed?'修改后':'原图'}" draggable="false"><canvas></canvas><i></i>
+    <img class="le-base" alt="原图" draggable="false" hidden>
    </div></div>
    <div class="le-tools">${tools.map(([id,label,icon],i) =>
     (i===3 ? '<label>大小<input aria-label="画笔大小" type="range" min="4" max="100" value="32"><output>32</output></label>' : '') +
     `<button data-tool="${id}" aria-label="${label}" title="${label}"><i data-lucide="${icon}"></i></button>`).join('')}
    </div>
-   <div class="le-legend" hidden>原图　｜　拖动滑块对比　｜　修改后</div>`;
+`;
   side.before(stage);
   side.insertAdjacentHTML('beforeend',`
    <div class="img-side-b le-body">
-    <div class="fld"><label for="le-prompt">修改要求</label>
+    <div class="fld"><label for="le-prompt">先涂抹或框选，再填修改要求</label>
      <textarea id="le-prompt" placeholder="例如，将蓝色瓶身改为白色，保留原有文字和光影"></textarea>
      <small>演示仅模拟选区改色，可输入白色、粉色、绿色等。</small>
     </div>
@@ -85,7 +87,6 @@ window.localImageEdit = (() => {
    </div>
    <div class="img-side-f le-foot">
     <button class="btn sm ghost" ${changed?'':'hidden'}>恢复原图</button>
-    <button class="btn sm ghost" hidden>重新修改</button>
     <button class="btn sm">生成修改</button>
    </div>`);
   kpIcons();
@@ -94,8 +95,10 @@ window.localImageEdit = (() => {
   const mask = get('canvas'), ctx = mask.getContext('2d',{willReadFrequently:true});
   const cursor = get('.le-paper>i'), zoom = get('.le-top input'), size = get('.le-tools input');
   const prompt = get('#le-prompt'), status = get('.le-body [role=status]');
-  const [restore,retry,generate] = get('.le-foot').children;
-  const comparison = get('.le-compare'), slider = get('.le-compare input');
+  const [restore,generate] = get('.le-foot').children;
+  const [before,after] = get('.le-versions').children;
+  const base=get('.le-base');
+  if (changed) base.src=baseSrc;
   const ref = get('.le-body input[type=file]'), add = get('.le-body .add');
   add.onclick = () => {
    if (add.firstElementChild) {
@@ -114,7 +117,7 @@ window.localImageEdit = (() => {
    reader.readAsDataURL(file);
   };
 
-  let tool='brush', history=[], undone=[], stroke, busy=false, result;
+  let tool='brush', history=[], undone=[], stroke, busy=false;
   function fit() {
    if (!original.naturalWidth) return;
    const scale = Math.min(scroll.clientWidth/mask.width, scroll.clientHeight/mask.height)*zoom.value/100;
@@ -135,7 +138,6 @@ window.localImageEdit = (() => {
   const cleanup = new MutationObserver(()=>{
    if (box.isConnected && $('mod').classList.contains('on')) return;
    resize.disconnect(); cleanup.disconnect();
-   if (result) URL.revokeObjectURL(result);
   });
   cleanup.observe($('mod'),{childList:true,attributes:true,attributeFilter:['class']});
   function sync() {
@@ -148,7 +150,8 @@ window.localImageEdit = (() => {
    size.nextElementSibling.value=size.value;
    cursor.style.width=cursor.style.height=size.value+'px';
    cursor.hidden=tool==='box';
-   generate.disabled=busy || (!result && (!history.length || !prompt.value.trim()));
+   generate.disabled=busy || !base.hidden || !history.length || !prompt.value.trim();
+   before.disabled=after.disabled=restore.disabled=busy;
   }
   prompt.oninput=size.oninput=sync;
   function paint({type,width,points}) {
@@ -203,31 +206,21 @@ window.localImageEdit = (() => {
   mask.onpointercancel=()=>{stroke=null; render();};
   sync();
 
-  slider.oninput=()=>comparison.style.setProperty('--split',slider.value+'%');
-  function preview(url) {
-   if (result) URL.revokeObjectURL(result);
-   result=url;
-   if (url) {
-    get('.le-compare img').src=url;
-    zoom.value=100; fit();
-    slider.value=50; slider.oninput();
-   }
-   retry.hidden=comparison.hidden=get('.le-legend').hidden=!url;
-   mask.hidden=get('.le-tools').hidden=!!url;
-   get('.le-body').inert=!!url;
-   generate.textContent=url?'采纳修改':'生成修改';
-   status.textContent=url?'拖动图片上的分隔线查看效果，采纳后可恢复原图。':'';
+  function showBase(on) {
+   if (busy || stroke) return;
+   before.setAttribute('aria-pressed',on);
+   after.setAttribute('aria-pressed',!on);
+   base.hidden=!on;
+   original.hidden=mask.hidden=on;
+   get('.le-tools').inert=on;
+   get('.le-body').inert=on;
+   status.textContent=on?'原图仅供对比，切换至「修改后」可继续编辑。':'';
    sync();
   }
+  before.onclick=()=>showBase(true);
+  after.onclick=()=>showBase(false);
   restore.onclick=()=>commit(null);
-  retry.onclick=()=>preview(null);
   generate.onclick=async()=>{
-   if (result) {
-    const url=result;
-    result=null;
-    commit(url);
-    return;
-   }
    const selection=ctx.getImageData(0,0,mask.width,mask.height);
    if (!new Uint32Array(selection.data.buffer).some(pixel=>pixel)) {
     status.textContent='请先涂抹或框选修改区域。'; return;
@@ -239,7 +232,7 @@ window.localImageEdit = (() => {
    try {
     const [blob]=await Promise.all([recolor(src,selection,prompt.value),new Promise(resolve=>setTimeout(resolve,600))]);
     if (!box.isConnected || !$('mod').classList.contains('on')) return;
-    preview(URL.createObjectURL(blob));
+    commit(URL.createObjectURL(blob));
    } catch {
     generate.textContent='生成修改';
     get('.le-body').inert=false;
