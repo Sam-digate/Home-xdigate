@@ -20,6 +20,7 @@ html.embedded.shell-mounted body.overlay-open .main-shell{overflow:hidden}
 .platform-logo.website{background:var(--primary-bg);color:var(--primary)}
 .platform-logo.pdd{background:#fff1f2;color:#e02e24}
 .platform-logo.youzan{background:#fff1f2;color:#e83b4c}
+.platform-logo.outlook{background:#eaf4ff;color:#0078d4}
 .platform-logo.kuaishou{background:#fff3e8;color:#f57c20}
 .platform-option{min-width:0;gap:12px;padding:13px}
 .platform-option .platform-logo{width:36px;height:36px;min-width:36px;min-height:36px;flex-basis:36px;border-radius:9px}
