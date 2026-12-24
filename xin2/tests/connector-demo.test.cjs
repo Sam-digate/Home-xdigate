@@ -16,22 +16,25 @@ check('new connection uses a right drawer and searches platforms by Chinese, Eng
  platformSearch('<script>');assert.match(element('platform-picker-results').innerHTML,/未找到相关平台/);assert.doesNotMatch(element('platform-picker-results').innerHTML,/<script>/);
  click('clear-platform-search');assert.equal(a.state.flow.platformQuery,'');assert.equal((element('platform-picker-results').innerHTML.match(/class="platform-option"/g)||[]).length,11);
 });
-check('Outlook uses shared account scope throughout simulated authorization and details',()=>{
+check('Outlook shows personal ownership throughout simulated authorization and details',()=>{
  a.startFlow();platformSearch('微软邮箱');
  assert.match(element('platform-picker-results').innerHTML,/data-platform="outlook"/);
  click('choose-platform',{platform:'outlook'});
  const modal=()=>element('flow-modal').innerHTML;
- assert.match(modal(),/此 Outlook 账号可在所有项目中使用/);
+ const privacy=/此邮箱仅属于你，可在你参与的所有项目中使用。其他同事及其 Agent 无法使用你的邮箱。/;
+ const outlookScope=/创建邮件草稿、读取邮件（模拟）/;
+ assert.match(modal(),outlookScope);
+ assert.match(modal(),privacy);
  const draftNotice=/草稿箱，不会代你发送。请在 Outlook 中确认内容后手动发送/;
  assert.match(modal(),/class="connector-intro-description">[^<]*客户跟进[^<]*达人合作[^<]*项目进度[^<]*<br><strong>Agent 只会将邮件保存到你的草稿箱，不会代你发送。请在 Outlook 中确认内容后手动发送。<\/strong><\/p>/);
  assert.doesNotMatch(modal(),/A8OPARIS|项目 a80/);
- click('open-platform-auth');assert.match(modal(),/Outlook · 所有项目通用/);
+ click('open-platform-auth');assert.match(modal(),/Outlook · Nova/);
  element('connection-name').value='Team mail';element('platform-account').value='demo@example.com';element('platform-password').value='demo-only';
- click('platform-auth-login');assert.match(modal(),draftNotice);assert.match(modal(),/所有项目/);click('authorize');flush();
- assert.match(modal(),/所有项目通用/);assert.doesNotMatch(modal(),/项目 a80/);
+ click('platform-auth-login');assert.match(modal(),outlookScope);assert.match(modal(),draftNotice);assert.match(modal(),privacy);click('authorize');flush();
+ assert.match(modal(),/Nova/);assert.doesNotMatch(modal(),/项目 a80|所有项目通用/);
  const c=a.state.connections.find(c=>c.platform==='outlook');
- assert.equal(c.owner,'所有项目通用');assert.match(element('connection-list').innerHTML,/所有项目通用/);
- a.closeModal();a.openDetail(c.id);assert.match(element('detail-drawer').innerHTML,/所有项目通用/);assert.match(element('detail-drawer').innerHTML,/创建邮件草稿/);
+ assert.equal(c.owner,'Nova');assert.match(element('connection-list').innerHTML,/class="ownership-cell"><div class="cell-main">Nova<\/div>/);
+ a.closeModal();a.openDetail(c.id);assert.match(element('detail-drawer').innerHTML,privacy);assert.match(element('detail-drawer').innerHTML,outlookScope);
  const detail=element('detail-drawer').innerHTML;
  assert.match(detail.split('<div class="status-box connected">')[0],draftNotice);
  assert.match(detail,/class="inline-note" role="note"><strong>Agent/);
