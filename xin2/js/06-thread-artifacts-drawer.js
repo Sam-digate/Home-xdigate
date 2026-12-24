@@ -536,7 +536,7 @@ function sentimentMentions(a){
 function drawerReturnEditor(a){
  return `<div class="listing-reject-inline"><input id="drawer-return-${a.id}" type="text" aria-label="退回原因" placeholder="填写退回原因" value="${esc(a.drawerReturnDraft||'')}" oninput="setDrawerReturnDraft('${a.id}',this.value)"><button class="btn sm" onclick="confirmDrawerReturn('${a.id}')">确认</button><button class="btn ghost sm" onclick="cancelDrawerReturn('${a.id}')">取消</button></div>`;
 }
-function drawerReturnButton(a){return `<button class="btn ghost sm" onclick="startDrawerReturn('${a.id}')">退回</button>`;}
+function drawerReturnButton(a){if(a.id==='a-seo-flow-article')return '';return `<button class="btn ghost sm" onclick="startDrawerReturn('${a.id}')">退回</button>`;}
 function m1Status(a){
  const s=a.m1?.stage;
  return s==='owner'?'待审批':s==='approved'||s==='requester'?'已批准':s==='done'?'已交付':s==='returned'?'负责人退回':'待审批';
@@ -1722,6 +1722,7 @@ else if(a.mode==='csa'){
      :''}
   </div>`;
  mountDrawerCommentSplit(a,{tabs,planIndex,directionIndex,isStandaloneDirection});
+ if(a.id==='a-seo-flow-article'&&a.sourceDirection)mountSeoPublishingFields(a);
  if(window.lucide)lucide.createIcons({root:$('dw'),attrs:{width:16,height:16,'stroke-width':1.8}});
  syncDrawerExpandControl();
 }
@@ -2748,8 +2749,7 @@ function dSeo(a){
   const sections=(source.angles||[]).map((x,i)=>`${i+1}. ${x}\n围绕这一角度展开论证，并结合 Chinese Social media 的平台特点、用户场景与品牌目标给出具体建议。`).join('\n\n');
   return `<div class="seo-article-toolbar"><span>图片与正文组合预览</span><button class="btn ghost sm" onclick="openSeoArticlePreview('${a.id}')">预览 ↗</button></div>
    <div class="fld"><label>标题</label><input id="seo-article-title" value="${esc(a.ttl)}" oninput="updateSeoArticleDraft('${a.id}','ttl',this.value)"></div>
-   <div class="fld"><label>正文</label><textarea id="seo-article-body" rows="13" oninput="updateSeoArticleDraft('${a.id}','body',this.value)">${esc(a.previewBody??`${source.e}\n\n${sections}`)}</textarea></div>
-   ${dSeoPublishingFields(a)}`;
+   <div class="fld"><label>正文</label><textarea id="seo-article-body" rows="13" oninput="updateSeoArticleDraft('${a.id}','body',this.value)">${esc(a.previewBody??`${source.e}\n\n${sections}`)}</textarea></div>`;
  }
  if(a.id==='a-seo-flow-article')return `<div class="fld"><label>标题 <span class="ct">H1</span></label><input value="${esc(a.ttl)}"></div>
  <div class="fld"><label>正文 <span class="ct">1,680 字</span></label><textarea rows="13">Chinese social media is not a single channel. WeChat, Xiaohongshu, Douyin and Weibo serve different audiences, content habits and commercial goals. For a US brand, the right starting point depends on what the business needs to achieve first.
@@ -2787,21 +2787,186 @@ Start with one primary platform and one supporting channel, define measurable go
 300 元以下、300–600 元、600 元以上各两个方向。</textarea></div>`;
 }
 function updateSeoArticleDraft(id,key,value){const [,a]=findArt(id);if(!a)return;if(key==='ttl')a.ttl=value;else a.previewBody=value;}
-function dSeoPublishingFields(a){
- const meta=a.seoMeta||{},category=a.publishCategory||'不指定（归入 WordPress 默认分类）';
- return `<section class="seo-publish-fields">
-  <div class="seo-publish-category"><label>发布分类 <span>读取自站点当前分类</span></label><select required onchange="updateSeoPublishCategory('${a.id}',this.value)"><option ${category.startsWith('不指定')?'selected':''}>不指定（归入 WordPress 默认分类）</option><option ${category==='市场洞察'?'selected':''}>市场洞察</option><option ${category==='社交媒体营销'?'selected':''}>社交媒体营销</option><option ${category==='中国市场指南'?'selected':''}>中国市场指南</option></select></div>
-  <button class="seo-more-settings" onclick="toggleSeoMoreSettings('${a.id}')" aria-expanded="${!!a.seoSettingsOpen}"><span>更多设置</span><b>${a.seoSettingsOpen?'收起 SEO 元数据':'SEO 元数据'}</b><i>${a.seoSettingsOpen?'▴':'▾'}</i></button>
-  ${a.seoSettingsOpen?`<div class="seo-meta-editor"><div class="seo-meta-editor-head"><b>SEO 元数据</b></div>
-   <div class="seo-meta-edit-field"><label>Meta Title <span class="seo-field-count">${(meta.title||'').length} / 60</span></label><input maxlength="60" value="${esc(meta.title||'')}" oninput="updateSeoMetaField('${a.id}','title',this.value);this.previousElementSibling.querySelector('.seo-field-count').textContent=this.value.length+' / 60'"></div>
-   <div class="seo-meta-edit-field"><label>Meta Description <span class="seo-field-count">${(meta.description||'').length} / 160</span></label><textarea rows="3" maxlength="160" oninput="updateSeoMetaField('${a.id}','description',this.value);this.previousElementSibling.querySelector('.seo-field-count').textContent=this.value.length+' / 160'">${esc(meta.description||'')}</textarea></div>
-   <div class="seo-meta-edit-grid"><div class="seo-meta-edit-field"><label>URL 别名</label><input value="${esc(meta.slug||'')}" oninput="updateSeoMetaField('${a.id}','slug',this.value)"></div><div class="seo-meta-edit-field"><label>图片 ALT</label><input value="${esc(meta.alt||'')}" oninput="updateSeoMetaField('${a.id}','alt',this.value)"></div></div>
-  </div>`:''}
- </section>`;
+const seoPublishOptions={
+ categories:{label:'分类',items:['市场洞察','社交媒体营销','中国市场指南','品牌策略','内容营销','电商运营']},
+ tags:{label:'标签',items:['WeChat','Xiaohongshu','Douyin','Weibo','Chinese Social Media','B2B','SEO','China Market','Brand Strategy','KOL']}
+};
+const seoPublishCollator=new Intl.Collator('zh-CN-u-co-pinyin',{sensitivity:'base',numeric:true});
+function seoPublishSummary(label,selected){
+ const first=selected[0];
+ return `<span>${first?label+' · '+esc(first):'选择'+label}</span>${selected.length>1?`<b>+${selected.length-1}</b>`:''}<i aria-hidden="true"></i>`;
 }
-function updateSeoPublishCategory(id,value){const [,a]=findArt(id);if(a)a.publishCategory=value;}
-function toggleSeoMoreSettings(id){const [,a]=findArt(id);if(!a)return;a.seoSettingsOpen=!a.seoSettingsOpen;drawDw();}
-function updateSeoMetaField(id,key,value){const [,a]=findArt(id);if(!a)return;a.seoMeta=a.seoMeta||{};a.seoMeta[key]=value;}
+function mountSeoPublishingFields(a){
+ const footer=$('dw').querySelector('.dw-f');
+ if(!footer)return;
+ const group=document.createElement('div');
+ group.className='seo-pickers';
+ footer.appendChild(group);
+ const close=()=>{for(const menu of group.children)menu.open=false;};
+ group.addEventListener('keydown',event=>{
+  if(event.key==='Escape' && group.querySelector('details[open]')){
+   event.stopPropagation();event.preventDefault();
+   const trigger=group.querySelector('details[open] summary');
+   close();trigger.focus();
+  }
+ });
+ group.addEventListener('focusout',event=>{
+  if(event.relatedTarget && !group.contains(event.relatedTarget))close();
+ });
+ for(const [key,config] of Object.entries(seoPublishOptions)){
+  const {label,items}=config,isTags=key==='tags';
+  const selected=isTags?(a.publishTags??=[]):(a.publishCategories??=[]);
+  const menu=document.createElement('details');
+  menu.name='seo-publishing';
+  menu.innerHTML=`<summary></summary><div class="seo-picker-panel">
+   <div class="seo-picker-head"><strong>${isTags?'标签':'分类目录'}</strong><small></small></div>
+   <div class="seo-picker-chips"></div>
+   ${isTags?`
+   <button type="button" class="seo-tag-toggle" aria-expanded="true">从常用标签中选择</button>
+   <div class="seo-tag-cloud"></div>
+   <div class="seo-tag-entry">
+    <input type="text" autocomplete="off" aria-label="输入标签" placeholder="输入标签">
+    <button type="button" class="btn ghost sm" disabled>添加</button>
+   </div>
+   <div class="seo-tag-hint">多个标签请用英文逗号（,）分开</div>`:`
+   <input type="search" autocomplete="off" aria-label="搜索或新增分类" placeholder="搜索分类">
+   <div class="seo-picker-options"></div>
+   <button class="seo-picker-add" type="button">＋ 添加${label}</button>
+   <div class="seo-picker-form" hidden>
+    <input type="text" autocomplete="off" aria-label="新${label}名称" placeholder="输入${label}名称">
+    <button type="button" class="btn sm" disabled>添加</button>
+    <button type="button" class="btn ghost sm">取消</button>
+   </div>`}
+  </div>`;
+  group.appendChild(menu);
+  const trigger=menu.querySelector('summary'),input=menu.querySelector('input');
+  const list=menu.querySelector('.seo-picker-options'),add=menu.querySelector('.seo-picker-add');
+  const chips=menu.querySelector('.seo-picker-chips');
+  const summary=()=>{
+   selected.sort(seoPublishCollator.compare);
+   chips.replaceChildren();
+   selected.forEach((item,index)=>{
+    const chip=document.createElement('span'),text=document.createElement('span'),remove=document.createElement('button');
+    text.textContent=item;text.title=item;
+    remove.type='button';remove.textContent='×';
+    remove.setAttribute('aria-label','取消选择'+label+'「'+item+'」');
+    remove.onclick=()=>{
+     selected.splice(index,1);
+     if(list)for(const check of list.querySelectorAll('input'))if(check.value===item)check.checked=false;
+     summary();
+     const next=chips.children[Math.min(index,selected.length-1)];
+     (next?.querySelector('button')||input).focus({preventScroll:true});
+    };
+    chip.append(text,remove);chips.appendChild(chip);
+   });
+   trigger.innerHTML=seoPublishSummary(label,selected);
+   trigger.title=selected.length?label+' · '+selected.join('、'):'选择'+label;
+   trigger.setAttribute('aria-label',trigger.title);
+   menu.querySelector('small').textContent=selected.length?'已选 '+selected.length:isTags?'':'未选时使用站点默认分类';
+   for(const tag of menu.querySelectorAll('.seo-tag-cloud button'))tag.setAttribute('aria-pressed',selected.includes(tag.value));
+  };
+  if(isTags){
+   const submit=menu.querySelector('.seo-tag-entry button'),toggle=menu.querySelector('.seo-tag-toggle'),cloud=menu.querySelector('.seo-tag-cloud');
+   for(const item of [...items].sort(seoPublishCollator.compare)){
+    const tag=document.createElement('button');
+    tag.type='button';tag.textContent=tag.value=item;
+    tag.onclick=()=>{
+     const index=selected.indexOf(item);
+     if(index<0)selected.push(item);else selected.splice(index,1);
+     summary();
+    };
+    cloud.appendChild(tag);
+   }
+   toggle.onclick=()=>{
+    cloud.hidden=!cloud.hidden;
+    toggle.setAttribute('aria-expanded',!cloud.hidden);
+   };
+   input.oninput=()=>{submit.disabled=!/[^,，\s]/.test(input.value);};
+   submit.onclick=()=>{
+    for(const name of input.value.split(/[,，]/).map(x=>x.trim()).filter(Boolean)){
+     const matches=item=>item.toLowerCase()===name.toLowerCase();
+     if(!selected.some(matches))selected.push(items.find(matches)||name);
+    }
+    input.value='';input.oninput();summary();input.focus();
+   };
+   input.onkeydown=event=>{
+    if(!event.isComposing && event.key==='Enter'){
+     event.preventDefault();event.stopPropagation();submit.click();
+    }
+   };
+   menu.ontoggle=()=>{
+    if(!menu.open)return;
+    cloud.hidden=false;
+    toggle.setAttribute('aria-expanded','true');
+    input.focus({preventScroll:true});
+   };
+   summary();
+   continue;
+  }
+  const refresh=()=>{
+   const query=input.value.trim().toLowerCase();
+   const options=[...new Set([...items,...selected])].sort(seoPublishCollator.compare);
+   list.replaceChildren();
+   for(const item of options.filter(x=>x.toLowerCase().includes(query))){
+    const row=document.createElement('label');
+    const check=document.createElement('input');
+    check.type='checkbox';check.value=item;check.checked=selected.includes(item);
+    check.onchange=()=>{
+     if(check.checked)selected.push(item);
+     else selected.splice(selected.indexOf(item),1);
+     summary();
+    };
+    row.append(check,item);list.appendChild(row);
+   }
+   if(!list.children.length)list.textContent='没有匹配的'+label;
+  };
+  const form=menu.querySelector('.seo-picker-form');
+  const create=(value=input.value)=>{
+   const category=value.trim();
+   if(!category)return;
+   const existing=items.find(x=>x.toLowerCase()===category.toLowerCase());
+   if(!existing)items.push(category);
+   if(!selected.includes(existing||category))selected.push(existing||category);
+   form.hidden=true;add.hidden=false;
+   input.value='';summary();refresh();list.scrollTop=0;input.focus();
+  };
+  const [name,save,cancel]=form.children;
+  name.oninput=()=>{
+   const value=name.value.trim().toLowerCase();
+   save.disabled=!value;
+   save.textContent=items.some(item=>item.toLowerCase()===value)?'选中':'添加';
+  };
+  add.onclick=()=>{
+   add.hidden=true;form.hidden=false;
+   name.value=input.value.trim();name.oninput();name.focus();
+  };
+  save.onclick=()=>create(name.value);
+  cancel.onclick=()=>{form.hidden=true;add.hidden=false;add.focus();};
+  name.onkeydown=event=>{
+   if(event.isComposing||!['Enter','Escape'].includes(event.key))return;
+   event.preventDefault();event.stopPropagation();
+   if(event.key==='Escape')cancel.click();else save.click();
+  };
+  input.oninput=refresh;
+  input.onkeydown=event=>{
+   if(event.isComposing)return;
+   if(event.key==='Enter'){
+    event.preventDefault();event.stopPropagation();create();
+   }
+  };
+  menu.ontoggle=()=>{
+   if(!menu.open)return;
+   form.hidden=true;add.hidden=false;
+   input.value='';refresh();list.scrollTop=0;input.focus({preventScroll:true});
+  };
+  summary();
+ }
+}
+document.addEventListener('pointerdown',event=>{
+ document.querySelectorAll('.seo-pickers details[open]').forEach(menu=>{
+  if(!menu.contains(event.target))menu.open=false;
+ });
+});
 function openSeoArticlePreview(id){
  const [,a]=findArt(id);if(!a)return;
  const title=$('seo-article-title')?.value||a.ttl;

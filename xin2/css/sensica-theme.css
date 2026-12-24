@@ -79,7 +79,7 @@ html[data-theme="sensica"] :is(.kp-platform-nav,.kp-views,.roster-scope-tabs){ba
 html[data-theme="sensica"] :is(.kp-sync-table,.kp-table,.kc-table) th{background:var(--surface-tint);color:var(--t2)}
 html[data-theme="sensica"] :is(.kp-sync-table,.kp-table,.kc-table) :is(th,td){border-color:var(--border)}
 /* Neutral surfaces that predate the shared color tokens. */
-html[data-theme="sensica"] :is(.product-upload,.kp-thumb,.kp-upload,.asset-preview,.asset-info-head .ib,.plan-doc-body,.plan-info,.plan-timeline-title,.plan-timeline-event,.plan-exec-row.head,.seo-more-settings,.seo-preview-stage,.inspection-metric,.sentiment-analysis,.sentiment-source-comment){background:var(--surface-tint);border-color:var(--border)}
+html[data-theme="sensica"] :is(.product-upload,.kp-thumb,.kp-upload,.asset-preview,.asset-info-head .ib,.plan-doc-body,.plan-info,.plan-timeline-title,.plan-timeline-event,.plan-exec-row.head,.seo-preview-stage,.inspection-metric,.sentiment-analysis,.sentiment-source-comment){background:var(--surface-tint);border-color:var(--border)}
 html[data-theme="sensica"] :is(.manual-agent-row:hover,.asset-custom-tag:hover){background:var(--surface-tint)}
 html[data-theme="sensica"] :is(.manual-agent-row.on,.status-filter.on){box-shadow:0 0 0 1px rgba(200,131,106,.12)}
 html[data-theme="sensica"] :is(.kp-sync-scroll,.kp-scroll){scrollbar-color:var(--border) var(--surface-tint)}
